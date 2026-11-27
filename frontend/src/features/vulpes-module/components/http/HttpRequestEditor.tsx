@@ -7,7 +7,7 @@ import HttpBodyEditor from './HttpBodyEditor';
 import AuthEditor from '../editors/AuthEditor';
 import SectionTabs from '../editors/SectionTabs';
 import { useVulpesStore } from '../../VulpesStore';
-import { useResponseLayout } from '../../hooks/useResponseLayout';
+import { usePanelLayout } from '../../../settings/hooks/usePanelLayout';
 import ScriptsPanel from '../request/ScriptsPanel';
 import KeyValueTable from '../editors/KeyValueTable';
 import VariableInput from '../editors/VariableInput';
@@ -29,7 +29,7 @@ const HttpRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
   const { dictionary } = useTranslation();
   const requestTexts = dictionary.vulpes.request;
   const updateRequest = useVulpesStore((state) => state.updateRequest);
-  const responseLayout = useResponseLayout();
+  const responseLayout = usePanelLayout('vulpes');
   const [section, setSection] = useState<HttpSection>(() => (http.body.mode === 'none' ? 'params' : 'body'));
 
   const updateHttp = (update: (current: HttpRequest) => HttpRequest) =>

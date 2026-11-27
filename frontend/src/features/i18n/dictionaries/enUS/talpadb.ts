@@ -269,6 +269,7 @@ export const talpadb: Dictionary['talpadb'] = {
   },
   toolbar: {
     run: 'Run',
+    format: 'Format',
     limit: 'Limit',
     saved: 'Saved',
     variables: 'Variables',
@@ -294,6 +295,7 @@ export const talpadb: Dictionary['talpadb'] = {
       transaction: 'Open transaction',
       failed: 'Transaction with error — run ROLLBACK',
     },
+    formatHint: 'Format SQL (Shift+Alt+F). Formats the selection or, with no selection, the whole query',
   },
   variables: {
     extra: 'Extra',
@@ -394,6 +396,7 @@ export const talpadb: Dictionary['talpadb'] = {
     deletedCount: '{count} deleted',
     saveFailed: 'Error saving: {error}',
     exportFailed: 'Error exporting: {error}',
+    formatFailed: 'Could not format the SQL: {error}',
     queryLoaded: 'Query "{name}" loaded.',
     noCommandExecuted: 'No command executed',
     changesSaved: 'Changes saved: {summary}',

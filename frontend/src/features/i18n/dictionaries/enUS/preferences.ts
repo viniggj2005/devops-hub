@@ -177,13 +177,13 @@ export const preferences: Dictionary['preferences'] = {
       conflicted: { label: 'Conflicted', hint: 'Label !' },
     },
   },
-  vulpesLayout: {
+  panelLayout: {
     below: 'Below',
     beside: 'Beside',
-    title: 'Vulpes layout',
-    responsePosition: 'Response position',
-    description: 'Adjust how the Vulpes workspace is organized.',
-    responsePositionHint: 'Where the response appears relative to the request.',
+    title: 'Panel layout',
+    vulpesPosition: 'Position of request responses',
+    talpadbPosition: 'Position of query results',
+    description: 'Choose where responses and results appear in each module.',
   },
   configErrors: {
     saveConfig: 'Failed to save the setting',

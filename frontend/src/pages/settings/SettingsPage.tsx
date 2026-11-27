@@ -9,7 +9,7 @@ import LanguageSettings from '../../features/settings/components/LanguageSetting
 import CloudSyncSettings from '../../features/settings/components/CloudSyncSettings';
 import ModuleThemeSettings from '../../features/settings/components/ModuleThemeSettings';
 import HomeModulesSettings from '../../features/settings/components/HomeModulesSettings';
-import VulpesLayoutSettings from '../../features/settings/components/VulpesLayoutSettings';
+import PanelLayoutSettings from '../../features/settings/components/PanelLayoutSettings';
 import ThemeProfilesSettings from '../../features/settings/components/ThemeProfilesSettings';
 import TerminalThemeSettings from '../../features/settings/components/TerminalThemeSettings';
 import OctohubColorsSettings from '../../features/settings/components/OctohubColorsSettings';
@@ -40,7 +40,7 @@ type SettingsSection =
   | 'cloud-sync'
   | 'home-modules'
   | 'module-theme'
-  | 'vulpes-layout'
+  | 'panel-layout'
   | 'theme-profiles'
   | 'terminal-theme'
   | 'octohub-colors'
@@ -55,7 +55,7 @@ const sections: { id: SettingsSection; labelKey: SectionLabelKey; icon: LucideIc
   { id: 'octohub-colors', labelKey: 'octohubColors', icon: GitBranch },
   { id: 'sql-editor-theme', labelKey: 'sqlEditorTheme', icon: Database },
   { id: 'terminal-theme', labelKey: 'terminalTheme', icon: SquareTerminal },
-  { id: 'vulpes-layout', labelKey: 'vulpesLayout', icon: Columns2 },
+  { id: 'panel-layout', labelKey: 'panelLayout', icon: Columns2 },
   { id: 'language', labelKey: 'language', icon: Languages },
   { id: 'cloud-sync', labelKey: 'cloudSync', icon: Cloud },
 ];
@@ -67,7 +67,7 @@ const sectionContent: Record<SettingsSection, React.ReactNode> = {
   'home-modules': <HomeModulesSettings />,
   'theme-profiles': <ThemeProfilesSettings />,
   'terminal-theme': <TerminalThemeSettings />,
-  'vulpes-layout': <VulpesLayoutSettings />,
+  'panel-layout': <PanelLayoutSettings />,
   'octohub-colors': <OctohubColorsSettings />,
   'sql-editor-theme': <SqlEditorThemeSettings />,
 };

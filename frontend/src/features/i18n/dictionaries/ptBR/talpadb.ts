@@ -267,6 +267,7 @@ export const talpadb = {
   },
   toolbar: {
     run: 'Executar',
+    format: 'Formatar',
     limit: 'Limite',
     saved: 'Salvas',
     variables: 'Variáveis',
@@ -292,6 +293,7 @@ export const talpadb = {
       transaction: 'Transação aberta',
       failed: 'Transação com erro — execute ROLLBACK',
     },
+    formatHint: 'Formatar SQL (Shift+Alt+F). Formata a seleção ou, sem seleção, a query inteira',
   },
   variables: {
     extra: 'Extra',
@@ -392,6 +394,7 @@ export const talpadb = {
     deletedCount: '{count} excluída(s)',
     saveFailed: 'Erro ao salvar: {error}',
     exportFailed: 'Erro ao exportar: {error}',
+    formatFailed: 'Não foi possível formatar o SQL: {error}',
     queryLoaded: 'Query "{name}" carregada.',
     noCommandExecuted: 'Nenhum comando executado',
     changesSaved: 'Alterações salvas: {summary}',

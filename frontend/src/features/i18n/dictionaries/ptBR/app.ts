@@ -39,14 +39,14 @@ export const app = {
   },
   home: {
     settings: 'Configurações',
+    modulesTitle: 'Módulos',
     openModule: 'Acessar Módulo',
     chooseModules: 'Escolher módulos',
     welcome: 'Bem-vindo de volta, {name}',
     defaultUserName: 'Usuário',
     footer: 'Devops Hub · Versão {version}',
-    title: 'O que vamos gerenciar hoje?',
-    subtitle: 'Selecione um módulo para começar a operar sua infraestrutura.',
     noVisibleModules: 'Nenhum módulo ativo está visível na tela inicial.',
+    settingsDescription: 'Tema, idioma, layout dos painéis, módulos na Home e backup na nuvem.',
   },
   moduleStatus: {
     beta: 'Beta',

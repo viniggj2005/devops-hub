@@ -1,11 +1,11 @@
 import { useTranslation } from '../../../i18n/useTranslation';
 import React, { useEffect, useRef, useState } from 'react';
 import { startDrag } from '../../../shared/functions/DragFunctions';
-import type { ResponseLayout } from '../../../../interfaces/VulpesInterfaces';
+import type { PanelLayout } from '../../../../interfaces/GeneralConfigsInterfaces';
 
 interface SplitPaneProps {
   storageKey: string;
-  layout: ResponseLayout;
+  layout: PanelLayout;
   request: React.ReactNode;
   response: React.ReactNode;
   defaultRatio?: number;

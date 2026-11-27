@@ -41,14 +41,14 @@ export const app: Dictionary['app'] = {
   },
   home: {
     settings: 'Settings',
+    modulesTitle: 'Modules',
     openModule: 'Open module',
     chooseModules: 'Choose modules',
     welcome: 'Welcome back, {name}',
     defaultUserName: 'User',
     footer: 'Devops Hub · Version {version}',
-    title: 'What are we managing today?',
-    subtitle: 'Select a module to start operating your infrastructure.',
     noVisibleModules: 'No active module is visible on the home screen.',
+    settingsDescription: 'Theme, language, panel layout, home modules and cloud backup.',
   },
   moduleStatus: {
     beta: 'Beta',

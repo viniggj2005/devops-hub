@@ -13,8 +13,6 @@ export type BodyEncoding = 'text' | 'base64';
 
 export type ExportFormat = 'postman' | 'insomnia';
 
-export type ResponseLayout = 'below' | 'beside';
-
 export type CookieSameSite = '' | 'Lax' | 'Strict' | 'None';
 
 export type DescriptorSource = 'reflection' | 'proto';

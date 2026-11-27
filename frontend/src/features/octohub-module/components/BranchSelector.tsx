@@ -3,10 +3,14 @@ import MergeBranchModal from './MergeBranchModal';
 import CreateBranchModal from './CreateBranchModal';
 import StashChangesModal from './StashChangesModal';
 import { useDismiss } from '../../shared/hooks/useDismiss';
+import { hasErrorCode } from '../../i18n/TranslateError';
 import { useListNavigation } from '../hooks/useListNavigation';
+import { copyToClipboard } from '../../shared/functions/clipboard';
 import { errorMessage } from '../../shared/functions/ErrorMessage';
 import { useTranslation } from '../../i18n/useTranslation';
+import { ConfirmModal } from '../../shared/components/modals/ConfirmModal';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import ContextMenu, { type ContextMenuEntry } from '../../shared/components/menus/ContextMenu';
 import { useOctohubRepository } from '../contexts/OctohubRepositoryContext';
 import { getConflictingFiles, isConflictError } from '../functions/gitStatus';
 import * as octohubStructs from '../../../../bindings/docker-manager-go/src/octohub/structs/models';
@@ -14,6 +18,8 @@ import { GetGitStatus } from '../../../../bindings/docker-manager-go/src/octohub
 import {
     Check,
     Cloud,
+    Copy,
+    Trash2,
     Search,
     GitMerge,
     RefreshCw,
@@ -21,10 +27,12 @@ import {
     ChevronDown,
     CloudUpload,
     GitBranchPlus,
+    ArrowRightLeft,
     ArrowDownToLine,
 } from 'lucide-react';
 import {
     ListBranches,
+    DeleteBranch,
     ChangeBranch,
     FetchRemotes,
     GetOriginURL,
@@ -35,6 +43,17 @@ import {
 
 type BranchItem = { type: 'create' } | { type: 'branch'; branch: octohubStructs.BranchInfo };
 
+interface BranchMenuState {
+    x: number;
+    y: number;
+    branch: octohubStructs.BranchInfo;
+}
+
+interface BranchDeletion {
+    force: boolean;
+    branch: string;
+}
+
 const localName = (branch: octohubStructs.BranchInfo) =>
     branch.IsRemote ? branch.Name.slice(branch.Name.indexOf('/') + 1) : branch.Name;
 
@@ -44,6 +63,7 @@ const BranchSelector: React.FC = () => {
     const [isOpen, setIsOpen] = useState(false);
     const selectorTexts = dictionary.octohub.branchSelector;
     const [loading, setLoading] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const panelRef = useRef<HTMLDivElement>(null);
     const [originUrl, setOriginUrl] = useState('');
     const [fetching, setFetching] = useState(false);
@@ -52,7 +72,9 @@ const BranchSelector: React.FC = () => {
     const [createOpen, setCreateOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const [showStashModal, setShowStashModal] = useState(false);
+    const [branchMenu, setBranchMenu] = useState<BranchMenuState | null>(null);
     const [branches, setBranches] = useState<octohubStructs.BranchInfo[]>([]);
+    const [pendingDeletion, setPendingDeletion] = useState<BranchDeletion | null>(null);
     const [pendingBranch, setPendingBranch] = useState<octohubStructs.BranchInfo | null>(null);
     const {
         revision,
@@ -205,6 +227,64 @@ const BranchSelector: React.FC = () => {
             handleGitError(error, selectorTexts.pullFailed, handlePull);
         } finally {
             setFetching(false);
+        }
+    };
+
+    const openBranchMenu = (event: React.MouseEvent, branch: octohubStructs.BranchInfo) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setBranchMenu({ x: event.clientX, y: event.clientY, branch });
+    };
+
+    const deleteHint = (branch: octohubStructs.BranchInfo) => {
+        if (branch.IsRemote) return selectorTexts.deleteRemoteHint;
+        if (branch.IsCurrent) return selectorTexts.deleteCurrentHint;
+        return undefined;
+    };
+
+    const branchMenuEntries = (branch: octohubStructs.BranchInfo): ContextMenuEntry[] => [
+        {
+            icon: ArrowRightLeft,
+            disabled: branch.IsCurrent,
+            label: selectorTexts.switchTo,
+            onClick: () => handleSwitch(branch),
+        },
+        {
+            icon: Copy,
+            label: selectorTexts.copyBranchName,
+            onClick: () => copyToClipboard(branch.Name, selectorTexts.branchNameCopied),
+        },
+        'separator',
+        {
+            icon: Trash2,
+            hint: deleteHint(branch),
+            label: selectorTexts.deleteBranch,
+            disabled: branch.IsRemote || branch.IsCurrent,
+            onClick: () => {
+                close();
+                setPendingDeletion({ branch: branch.Name, force: false });
+            },
+        },
+    ];
+
+    const confirmDeletion = async () => {
+        if (!pendingDeletion) return;
+        const { branch, force } = pendingDeletion;
+        setDeleting(true);
+        try {
+            await DeleteBranch(branch, force);
+            toast.success(formatMessage(selectorTexts.deleted, { branch }));
+            setPendingDeletion(null);
+            notifyChange();
+        } catch (error) {
+            if (!force && hasErrorCode(error, 'octohub.branchNotMerged')) {
+                setPendingDeletion({ branch, force: true });
+                return;
+            }
+            toast.error(errorMessage(error));
+            setPendingDeletion(null);
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -391,6 +471,7 @@ const BranchSelector: React.FC = () => {
                                         data-active={isActive}
                                         onClick={() => choose(index)}
                                         onMouseEnter={() => setActiveIndex(index)}
+                                        onContextMenu={(event) => openBranchMenu(event, branch)}
                                         className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg cursor-pointer transition-colors ${
                                             branch.IsCurrent
                                                 ? 'text-emerald-500'
@@ -464,6 +545,31 @@ const BranchSelector: React.FC = () => {
                     </div>
                 </div>
             )}
+
+            {branchMenu && (
+                <ContextMenu
+                    x={branchMenu.x}
+                    y={branchMenu.y}
+                    title={branchMenu.branch.Name}
+                    onClose={() => setBranchMenu(null)}
+                    entries={branchMenuEntries(branchMenu.branch)}
+                />
+            )}
+
+            <ConfirmModal
+                type="danger"
+                isLoading={deleting}
+                isOpen={Boolean(pendingDeletion)}
+                onConfirm={confirmDeletion}
+                cancelText={dictionary.app.common.cancel}
+                onClose={() => !deleting && setPendingDeletion(null)}
+                title={pendingDeletion?.force ? selectorTexts.forceDeleteTitle : selectorTexts.deleteTitle}
+                confirmText={pendingDeletion?.force ? selectorTexts.forceDelete : selectorTexts.deleteBranch}
+                message={formatMessage(
+                    pendingDeletion?.force ? selectorTexts.forceDeleteMessage : selectorTexts.deleteMessage,
+                    { branch: pendingDeletion?.branch ?? '' }
+                )}
+            />
 
             <MergeBranchModal open={mergeOpen} onClose={() => setMergeOpen(false)} />
 

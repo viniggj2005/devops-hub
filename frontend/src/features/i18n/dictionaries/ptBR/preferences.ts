@@ -175,13 +175,13 @@ export const preferences = {
       conflicted: { label: 'Em conflito', hint: 'Etiqueta !' },
     },
   },
-  vulpesLayout: {
+  panelLayout: {
     below: 'Embaixo',
     beside: 'Ao lado',
-    title: 'Layout do Vulpes',
-    responsePosition: 'Posição da resposta',
-    description: 'Ajuste como a área de trabalho do Vulpes é organizada.',
-    responsePositionHint: 'Onde a resposta aparece em relação à requisição.',
+    title: 'Layout dos painéis',
+    vulpesPosition: 'Posição da resposta das requisições',
+    talpadbPosition: 'Posição dos resultados das queries',
+    description: 'Escolha onde respostas e resultados aparecem em cada módulo.',
   },
   configErrors: {
     saveConfig: 'Falha ao salvar a configuração',

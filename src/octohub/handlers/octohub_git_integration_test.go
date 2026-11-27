@@ -294,7 +294,7 @@ func TestRepositoryCommitsBranchesMergeAndStashWorkflow(test *testing.T) {
 		test.Fatalf("unexpected merge state: %+v, err=%v", mergeState, err)
 	}
 
-	if err := branchHandler.DeleteBranch(context.Background(), "feature-branch"); err != nil {
+	if err := branchHandler.DeleteBranch(context.Background(), "feature-branch", false); err != nil {
 		test.Fatalf("unexpected error deleting merged branch: %v", err)
 	}
 

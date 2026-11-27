@@ -11,6 +11,7 @@ import {
   Loader2,
   Bookmark,
   ListTree,
+  AlignLeft,
   FolderOpen,
 } from 'lucide-react';
 
@@ -28,6 +29,7 @@ interface QueryToolbarProps {
   onRun: () => void;
   onSave: () => void;
   onCancel: () => void;
+  onFormat: () => void;
   onOpenFile: () => void;
   onOpenVariables: () => void;
   onOpenSavedQueries: () => void;
@@ -65,6 +67,7 @@ const QueryToolbar: React.FC<QueryToolbarProps> = ({
   maxRows,
   txStatus,
   onCancel,
+  onFormat,
   onExplain,
   canAnalyze,
   onOpenFile,
@@ -138,6 +141,10 @@ const QueryToolbar: React.FC<QueryToolbarProps> = ({
       >
         <Gauge className="w-4 h-4" />
         Analyze
+      </button>
+      <button type="button" onClick={onFormat} title={toolbarTexts.formatHint} className={iconButton}>
+        <AlignLeft className="w-4 h-4" />
+        {toolbarTexts.format}
       </button>
 
       <div className="w-px h-5 bg-gray-200 dark:bg-white/10 mx-1" />

@@ -6,7 +6,7 @@ import { useTranslation } from '../../../i18n/useTranslation';
 import React, { useMemo, useState } from 'react';
 import SectionTabs from '../editors/SectionTabs';
 import { useVulpesStore } from '../../VulpesStore';
-import { useResponseLayout } from '../../hooks/useResponseLayout';
+import { usePanelLayout } from '../../../settings/hooks/usePanelLayout';
 import KeyValueTable from '../editors/KeyValueTable';
 import VariableInput from '../editors/VariableInput';
 import GrpcResponseViewer from './GrpcResponseViewer';
@@ -82,7 +82,7 @@ const GrpcRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
   const [section, setSection] = useState<GrpcSection>('message');
   const patchRuntime = useVulpesStore((state) => state.patchRuntime);
   const updateRequest = useVulpesStore((state) => state.updateRequest);
-  const responseLayout = useResponseLayout();
+  const responseLayout = usePanelLayout('vulpes');
   const clearRealtimeEvents = useVulpesStore((state) => state.clearRealtimeEvents);
 
   const selectedMethod = useMemo(

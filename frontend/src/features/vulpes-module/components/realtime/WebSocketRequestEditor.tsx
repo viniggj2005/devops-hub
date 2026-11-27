@@ -6,7 +6,7 @@ import CodeEditor from '../editors/CodeEditor';
 import AuthEditor from '../editors/AuthEditor';
 import SectionTabs from '../editors/SectionTabs';
 import { useVulpesStore } from '../../VulpesStore';
-import { useResponseLayout } from '../../hooks/useResponseLayout';
+import { usePanelLayout } from '../../../settings/hooks/usePanelLayout';
 import KeyValueTable from '../editors/KeyValueTable';
 import VariableInput from '../editors/VariableInput';
 import RealtimeMessageLog from './RealtimeMessageLog';
@@ -31,7 +31,7 @@ const WebSocketRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, v
     { kind: 'binary', label: dictionary.vulpes.realtime.binaryKind },
   ];
   const updateRequest = useVulpesStore((state) => state.updateRequest);
-  const responseLayout = useResponseLayout();
+  const responseLayout = usePanelLayout('vulpes');
   const clearRealtimeEvents = useVulpesStore((state) => state.clearRealtimeEvents);
   const connected = runtime.connection === 'connected';
 

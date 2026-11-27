@@ -1,5 +1,3 @@
-import type { ResponseLayout } from './VulpesInterfaces';
-
 export type ThemeBase = 'light' | 'dark';
 
 export type ConfigType = 'user' | 'theme' | 'colors';
@@ -23,9 +21,11 @@ export interface ModuleConfig {
   customTheme: CustomThemeColors;
 }
 
-export interface VulpesPreferences {
-  responseLayout: ResponseLayout;
-}
+export type PanelLayout = 'below' | 'beside';
+
+export type PanelLayoutModule = 'vulpes' | 'talpadb';
+
+export type PanelLayouts = Record<PanelLayoutModule, PanelLayout>;
 
 export interface SaveGeneralConfigPayload {
   configType: ConfigType;

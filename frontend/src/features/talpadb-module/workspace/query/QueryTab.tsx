@@ -10,6 +10,8 @@ import SqlEditor, { type SqlEditorHandle } from './components/SqlEditor';
 import ResultsPanel, { type ResultsPanelTab } from './components/ResultsPanel';
 import { TalpadbServices } from '../../services/TalpadbServices';
 import { formatMessage } from '../../../i18n/Languages';
+import { usePanelLayout } from '../../../settings/hooks/usePanelLayout';
+import type { PanelLayout } from '../../../../interfaces/GeneralConfigsInterfaces';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { currentDictionary, hasErrorCode } from '../../../i18n/TranslateError';
 import {
@@ -64,10 +66,18 @@ const summarizeSave = (result: TableSaveResult) => {
     .join(', ');
 };
 
+const minimumEditorRatio = 0.12;
+const maximumEditorRatio = 0.85;
+
+const defaultEditorRatios: Record<PanelLayout, number> = { below: 0.35, beside: 0.5 };
+
+const clampEditorRatio = (ratio: number) => Math.min(maximumEditorRatio, Math.max(minimumEditorRatio, ratio));
+
 const QueryTab: React.FC<{ tab: WorkspaceTab; active: boolean }> = ({ tab, active }) => {
   const { token } = useAuth();
   const { dictionary } = useTranslation();
   const queryTexts = dictionary.talpadb.queryTab;
+  const resultsLayout = usePanelLayout('talpadb');
   const renameTab = useTalpadbStore((state) => state.renameTab);
   const updateTab = useTalpadbStore((state) => state.updateTab);
   const setTabTxStatus = useTalpadbStore((state) => state.setTabTxStatus);
@@ -91,7 +101,7 @@ const QueryTab: React.FC<{ tab: WorkspaceTab; active: boolean }> = ({ tab, activ
   const [running, setRunning] = useState(false);
   const [resultIndex, setResultIndex] = useState(0);
   const [savingQuery, setSavingQuery] = useState(false);
-  const [editorRatio, setEditorRatio] = useState(0.35);
+  const [editorRatios, setEditorRatios] = useState(defaultEditorRatios);
   const [sqlText, setSqlText] = useState(tab.initialSql ?? '');
   const [runError, setRunError] = useState<string | null>(null);
   const [panel, setPanel] = useState<ResultsPanelTab>('results');
@@ -482,14 +492,27 @@ const QueryTab: React.FC<{ tab: WorkspaceTab; active: boolean }> = ({ tab, activ
     }
   };
 
+  const formatQuery = () => {
+    try {
+      editorRef.current?.format();
+    } catch (error) {
+      toast.error(formatMessage(queryTexts.formatFailed, { error: errorMessage(error) }));
+    }
+    editorRef.current?.focus();
+  };
+
+  const resultsBeside = resultsLayout === 'beside';
+  const editorRatio = editorRatios[resultsLayout];
+  const editorSize = `${editorRatio * 100}%`;
+
   const startSplit = (event: React.MouseEvent) => {
     const container = splitRef.current;
     if (!container) return;
-    const height = container.clientHeight;
-    const startRatio = editorRatio;
-    startDrag(event, 'row-resize', (_deltaX, deltaY) =>
-      setEditorRatio(Math.min(0.85, Math.max(0.12, startRatio + deltaY / height)))
-    );
+    const { clientWidth, clientHeight } = container;
+    const updateRatio = (ratio: number) =>
+      setEditorRatios((current) => ({ ...current, [resultsLayout]: clampEditorRatio(ratio) }));
+    if (resultsBeside) startDrag(event, 'col-resize', (deltaX) => updateRatio(editorRatio + deltaX / clientWidth));
+    else startDrag(event, 'row-resize', (_deltaX, deltaY) => updateRatio(editorRatio + deltaY / clientHeight));
   };
 
   const hasError = Boolean(runError || execution?.error);
@@ -502,6 +525,7 @@ const QueryTab: React.FC<{ tab: WorkspaceTab; active: boolean }> = ({ tab, activ
         txStatus={txStatus}
         onSave={saveFile}
         onCancel={cancel}
+        onFormat={formatQuery}
         onOpenFile={openFile}
         onRun={() => run('run')}
         savedQueryName={savedQueryName}
@@ -516,13 +540,17 @@ const QueryTab: React.FC<{ tab: WorkspaceTab; active: boolean }> = ({ tab, activ
         onExplain={(analyze) => run(analyze ? 'explain-analyze' : 'explain')}
       />
 
-      <div ref={splitRef} className="flex-1 min-h-0 flex flex-col">
-        <div style={{ height: `${editorRatio * 100}%` }} className="min-h-[80px] flex-shrink-0">
+      <div ref={splitRef} className={`flex-1 min-h-0 min-w-0 flex ${resultsBeside ? 'flex-row' : 'flex-col'}`}>
+        <div
+          style={resultsBeside ? { width: editorSize } : { height: editorSize }}
+          className={`flex-shrink-0 ${resultsBeside ? 'min-w-[200px]' : 'min-h-[80px]'}`}
+        >
           <SqlEditor
             ref={editorRef}
             engine={engine}
             onSave={saveFile}
             schema={completion}
+            onFormat={formatQuery}
             onRun={() => run('run')}
             onChange={handleEditorSqlChange}
             initialValue={tab.initialSql ?? ''}
@@ -533,11 +561,18 @@ const QueryTab: React.FC<{ tab: WorkspaceTab; active: boolean }> = ({ tab, activ
         </div>
         <div
           onMouseDown={startSplit}
-          className="h-2 flex-shrink-0 cursor-row-resize group flex items-center justify-center border-y border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-zinc-900"
+          onDoubleClick={() => setEditorRatios((current) => ({ ...current, [resultsLayout]: defaultEditorRatios[resultsLayout] }))}
+          className={`flex-shrink-0 group flex items-center justify-center border-gray-200 dark:border-white/5 bg-gray-50 dark:bg-zinc-900 ${
+            resultsBeside ? 'w-2 cursor-col-resize border-x' : 'h-2 cursor-row-resize border-y'
+          }`}
         >
-          <div className="w-10 h-1 rounded-full bg-gray-300 dark:bg-white/10 group-hover:bg-cyan-500/60 transition-colors" />
+          <div
+            className={`rounded-full bg-gray-300 dark:bg-white/10 group-hover:bg-cyan-500/60 transition-colors ${
+              resultsBeside ? 'h-10 w-1' : 'w-10 h-1'
+            }`}
+          />
         </div>
-        <div className="flex-1 min-h-0">
+        <div className="flex-1 min-h-0 min-w-0">
           <ResultsPanel
             panel={panel}
             sqlText={sqlText}
