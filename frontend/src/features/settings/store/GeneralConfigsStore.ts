@@ -28,6 +28,7 @@ import {
   CustomThemeColors,
   ConfigurableModule,
   ThemeProfileConfig,
+  VulpesPreferences,
   TerminalThemeConfig,
   SqlEditorThemeConfig,
   ModuleThemePreference,
@@ -46,6 +47,7 @@ interface GeneralConfigsState {
   themeProfiles: ThemeProfile[];
   terminalTheme: TerminalThemeConfig;
   sqlEditorTheme: SqlEditorThemeConfig;
+  vulpesPreferences: VulpesPreferences;
   restoreDefaultThemes: () => Promise<ThemeBase | null>;
   deleteThemeProfile: (profile: ThemeProfile) => Promise<void>;
   applyThemeProfile: (profile: ThemeProfile) => Promise<boolean>;
@@ -53,6 +55,7 @@ interface GeneralConfigsState {
   setOctohubColors: (octohubColors: OctohubColors) => Promise<void>;
   setTerminalTheme: (terminalTheme: TerminalThemeConfig) => Promise<void>;
   setSqlEditorTheme: (sqlEditorTheme: SqlEditorThemeConfig) => Promise<void>;
+  setVulpesPreferences: (vulpesPreferences: VulpesPreferences) => Promise<void>;
   renameThemeProfile: (profile: ThemeProfile, name: string) => Promise<boolean>;
   createThemeProfile: (name: string, globalTheme: ThemeBase) => Promise<boolean>;
   setShowOnHome: (moduleName: ConfigurableModule, showOnHome: boolean) => Promise<void>;
@@ -62,6 +65,15 @@ interface GeneralConfigsState {
 }
 
 const themePreferences: ModuleThemePreference[] = ['light', 'dark', 'custom'];
+
+const defaultVulpesPreferences = (): VulpesPreferences => ({ responseLayout: 'below' });
+
+const parseVulpesPreferences = (values: Record<string, unknown>): VulpesPreferences => ({
+  responseLayout: values.responseLayout === 'beside' ? 'beside' : 'below',
+});
+
+const userConfig = (moduleName: ConfigurableModule, showOnHome: boolean, vulpesPreferences: VulpesPreferences) =>
+  moduleName === 'vulpes' ? { showOnHome, ...vulpesPreferences } : { showOnHome };
 
 export const generalConfigsChangedEvent = 'general-configs:changed';
 
@@ -221,6 +233,20 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
     }
   };
 
+  const saveVulpesPreferences = async (vulpesPreferences: VulpesPreferences) => {
+    const previousPreferences = get().vulpesPreferences;
+    const { showOnHome } = get().modules.vulpes;
+    set({ vulpesPreferences });
+    try {
+      const config = userConfig('vulpes', showOnHome, vulpesPreferences);
+      await saveGeneralConfigApi(getToken() ?? '', { moduleName: 'vulpes', configType: 'user', config });
+      notifyConfigsChanged();
+    } catch (error) {
+      set({ vulpesPreferences: previousPreferences });
+      showError(configErrors().saveConfig, error);
+    }
+  };
+
   const saveProfile = async (profile: { id: number; name: string; config: ThemeProfileConfig }) => {
     const savedProfile = toThemeProfile(await saveThemeProfileApi(getToken() ?? '', profile));
     set(state => ({
@@ -252,6 +278,7 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
     terminalTheme: defaultTerminalTheme(),
     sqlEditorTheme: defaultSqlEditorTheme(),
     octohubColors: { ...defaultOctohubColors },
+    vulpesPreferences: defaultVulpesPreferences(),
 
     buildThemeSnapshot,
 
@@ -262,6 +289,7 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
       terminalTheme: defaultTerminalTheme(),
       sqlEditorTheme: defaultSqlEditorTheme(),
       octohubColors: { ...defaultOctohubColors },
+      vulpesPreferences: defaultVulpesPreferences(),
     }),
 
     load: async () => {
@@ -277,12 +305,16 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
         let terminalTheme = defaultTerminalTheme();
         let sqlEditorTheme = defaultSqlEditorTheme();
         let octohubColors = { ...defaultOctohubColors };
+        let vulpesPreferences = defaultVulpesPreferences();
         for (const savedConfig of savedConfigs) {
           const moduleName = savedConfig.moduleName as ConfigurableModule;
           if (!(moduleName in modules)) continue;
           const values = parseConfig(savedConfig.config);
           if (savedConfig.configType === 'user' && typeof values.showOnHome === 'boolean') {
             modules[moduleName].showOnHome = values.showOnHome;
+          }
+          if (savedConfig.configType === 'user' && moduleName === 'vulpes') {
+            vulpesPreferences = parseVulpesPreferences(values);
           }
           if (savedConfig.configType === 'theme') {
             if (isThemePreference(values.mode)) modules[moduleName].theme = values.mode;
@@ -298,7 +330,7 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
             octohubColors = parseColorRecord(values, octohubColors);
           }
         }
-        set({ modules, terminalTheme, sqlEditorTheme, octohubColors, themeProfiles, loaded: true });
+        set({ modules, terminalTheme, sqlEditorTheme, octohubColors, themeProfiles, vulpesPreferences, loaded: true });
       } catch (error) {
         set({ loaded: true });
         showError(configErrors().loadConfigs, error);
@@ -306,7 +338,8 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
     },
 
     setShowOnHome: (moduleName, showOnHome) =>
-      updateModule(moduleName, { showOnHome }, 'user', moduleConfig => ({ showOnHome: moduleConfig.showOnHome })),
+      updateModule(moduleName, { showOnHome }, 'user', moduleConfig =>
+        userConfig(moduleName, moduleConfig.showOnHome, get().vulpesPreferences)),
 
     setModuleTheme: (moduleName, theme) =>
       updateModule(moduleName, { theme }, 'theme', themeConfig),
@@ -319,6 +352,8 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
     setTerminalTheme: terminalTheme => saveModuleColors('terminalTheme', 'ferretshell', terminalTheme),
 
     setSqlEditorTheme: sqlEditorTheme => saveModuleColors('sqlEditorTheme', 'talpadb', sqlEditorTheme),
+
+    setVulpesPreferences: saveVulpesPreferences,
 
     createThemeProfile: async (name, globalTheme) => {
       try {

@@ -175,6 +175,14 @@ export const preferences = {
       conflicted: { label: 'Em conflito', hint: 'Etiqueta !' },
     },
   },
+  vulpesLayout: {
+    below: 'Embaixo',
+    beside: 'Ao lado',
+    title: 'Layout do Vulpes',
+    responsePosition: 'Posição da resposta',
+    description: 'Ajuste como a área de trabalho do Vulpes é organizada.',
+    responsePositionHint: 'Onde a resposta aparece em relação à requisição.',
+  },
   configErrors: {
     saveConfig: 'Falha ao salvar a configuração',
     saveColors: 'Falha ao salvar as cores',

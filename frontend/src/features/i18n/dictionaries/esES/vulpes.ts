@@ -271,6 +271,13 @@ export const vulpes: Dictionary['vulpes'] = {
     collectionTitle: 'Configuración de la colección',
     markdownDescription: 'Descripción (Markdown)',
     variablesHint: 'Úsala como {{nombre}} en cualquier solicitud de la colección. También puedes presionar {space} o {slash} en el valor para vincular el resultado de otra solicitud.',
+    chooseFile: 'Seleccionar archivo',
+    certificates: 'Certificados',
+    caCertificate: 'Certificado de CA',
+    noCaCertificate: 'Ningún certificado seleccionado; se usan solo las CA del sistema',
+    caCertificateHint: 'Archivo PEM o DER con la CA usada para validar los servidores TLS de esta colección (HTTP, WebSocket, Socket.IO, MQTT y gRPC). Las CA del sistema siguen siendo de confianza. Acepta variables.',
+    removeCaCertificate: 'Quitar certificado',
+    caCertificatePlaceholder: 'Ruta del archivo .pem, .crt o .cer',
   },
   environments: {
     title: 'Entornos',

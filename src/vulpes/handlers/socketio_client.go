@@ -60,7 +60,7 @@ func (handlerStruct *VulpesClientHandlerStruct) ConnectSocketIo(callContext cont
 	emit(vulpesDtos.RealtimeEventDto{Kind: vulpesDtos.RealtimeConnecting, Data: endpoint, Direction: vulpesDtos.DirectionSystem})
 
 	headers := requestHeaders(socketRequest.Headers, authEntries)
-	connection, err := handlerStruct.dialRealtime(callContext, endpoint, headers, nil, socketRequest.SkipTlsVerify, plan.httpCookieJar())
+	connection, err := handlerStruct.dialRealtime(callContext, endpoint, headers, nil, socketRequest.SkipTlsVerify, plan)
 	collectionCookies := handlerStruct.persistReceivedCookies(plan)
 	if err != nil {
 		return nil, err

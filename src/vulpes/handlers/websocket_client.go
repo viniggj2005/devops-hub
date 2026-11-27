@@ -33,12 +33,12 @@ type webSocketSession struct {
 	closedByClient atomic.Bool
 }
 
-func (handlerStruct *VulpesClientHandlerStruct) dialRealtime(callContext context.Context, endpoint string, headers http.Header, subprotocols []string, skipTlsVerify bool, cookieJar http.CookieJar) (*websocket.Conn, error) {
+func (handlerStruct *VulpesClientHandlerStruct) dialRealtime(callContext context.Context, endpoint string, headers http.Header, subprotocols []string, skipTlsVerify bool, plan *executionPlan) (*websocket.Conn, error) {
 	dialContext, cancel := context.WithTimeout(callContext, dialTimeout)
 	defer cancel()
 
 	connection, response, err := websocket.Dial(dialContext, endpoint, &websocket.DialOptions{
-		HTTPClient:   &http.Client{Jar: cookieJar, Transport: handlerStruct.upgradeTransports.pick(skipTlsVerify)},
+		HTTPClient:   &http.Client{Jar: plan.httpCookieJar(), Transport: handlerStruct.upgradeTransports.pick(plan.trust, skipTlsVerify)},
 		HTTPHeader:   headers,
 		Subprotocols: subprotocols,
 	})
@@ -102,7 +102,7 @@ func (handlerStruct *VulpesClientHandlerStruct) ConnectWebSocket(callContext con
 	emit(vulpesDtos.RealtimeEventDto{Kind: vulpesDtos.RealtimeConnecting, Data: endpoint, Direction: vulpesDtos.DirectionSystem})
 
 	headers := requestHeaders(webSocketRequest.Headers, authEntries)
-	connection, err := handlerStruct.dialRealtime(callContext, endpoint, headers, nonEmptyValues(webSocketRequest.Subprotocols), webSocketRequest.SkipTlsVerify, plan.httpCookieJar())
+	connection, err := handlerStruct.dialRealtime(callContext, endpoint, headers, nonEmptyValues(webSocketRequest.Subprotocols), webSocketRequest.SkipTlsVerify, plan)
 	collectionCookies := handlerStruct.persistReceivedCookies(plan)
 	if err != nil {
 		return nil, err

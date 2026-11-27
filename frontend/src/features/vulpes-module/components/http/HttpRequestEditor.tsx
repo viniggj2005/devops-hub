@@ -7,6 +7,7 @@ import HttpBodyEditor from './HttpBodyEditor';
 import AuthEditor from '../editors/AuthEditor';
 import SectionTabs from '../editors/SectionTabs';
 import { useVulpesStore } from '../../VulpesStore';
+import { useResponseLayout } from '../../hooks/useResponseLayout';
 import ScriptsPanel from '../request/ScriptsPanel';
 import KeyValueTable from '../editors/KeyValueTable';
 import VariableInput from '../editors/VariableInput';
@@ -28,6 +29,7 @@ const HttpRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
   const { dictionary } = useTranslation();
   const requestTexts = dictionary.vulpes.request;
   const updateRequest = useVulpesStore((state) => state.updateRequest);
+  const responseLayout = useResponseLayout();
   const [section, setSection] = useState<HttpSection>(() => (http.body.mode === 'none' ? 'params' : 'body'));
 
   const updateHttp = (update: (current: HttpRequest) => HttpRequest) =>
@@ -74,9 +76,10 @@ const HttpRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
       </div>
 
       <SplitPane
+        layout={responseLayout}
         defaultRatio={0.45}
         storageKey="vulpes-http-split"
-        top={
+        request={
           <>
             <SectionTabs
               active={section}
@@ -155,7 +158,7 @@ const HttpRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
             </div>
           </>
         }
-        bottom={
+        response={
           <HttpResponseViewer
             runtime={runtime}
             itemId={tab.itemId}

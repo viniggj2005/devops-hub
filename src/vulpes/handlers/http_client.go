@@ -88,10 +88,10 @@ func elapsedMs(from time.Time, to time.Time) float64 {
 	return float64(to.Sub(from).Microseconds()) / 1000
 }
 
-func (handlerStruct *VulpesClientHandlerStruct) httpClient(settings vulpesDtos.HttpSettingsDto, cookieJar http.CookieJar) *http.Client {
+func (handlerStruct *VulpesClientHandlerStruct) httpClient(settings vulpesDtos.HttpSettingsDto, plan *executionPlan) *http.Client {
 	return &http.Client{
-		Jar:       cookieJar,
-		Transport: handlerStruct.httpTransports.pick(settings.SkipTlsVerify),
+		Jar:       plan.httpCookieJar(),
+		Transport: handlerStruct.httpTransports.pick(plan.trust, settings.SkipTlsVerify),
 		CheckRedirect: func(_ *http.Request, previous []*http.Request) error {
 			if settings.DisableRedirects {
 				return http.ErrUseLastResponse
@@ -138,7 +138,7 @@ func (handlerStruct *VulpesClientHandlerStruct) executeHttp(callContext context.
 		return nil, err
 	}
 
-	client := handlerStruct.httpClient(httpRequest.Settings, plan.httpCookieJar())
+	client := handlerStruct.httpClient(httpRequest.Settings, plan)
 	if plan.auth.Type == vulpesDtos.AuthDigest {
 		client.Transport = digestTransport{base: client.Transport, username: plan.auth.Username, password: plan.auth.Password}
 	}
@@ -254,7 +254,7 @@ func describeRequestError(err error, requestContext context.Context) error {
 	var invalidCertificate x509.CertificateInvalidError
 	var verificationError *tls.CertificateVerificationError
 	if errors.As(err, &verificationError) || errors.As(err, &unknownAuthority) || errors.As(err, &hostnameMismatch) || errors.As(err, &invalidCertificate) {
-		return appErrors.Wrap("vulpes.untrustedCertificate", "o certificado TLS do servidor não é confiável; desative a verificação de certificado nas configurações da requisição para ignorar", unwrapUrlError(err))
+		return appErrors.Wrap("vulpes.untrustedCertificate", "o certificado TLS do servidor não é confiável; configure o certificado de CA nas configurações da coleção ou desative a verificação de certificado na requisição", unwrapUrlError(err))
 	}
 	return unwrapUrlError(err)
 }

@@ -7,6 +7,7 @@ import { useTranslation } from '../../../i18n/useTranslation';
 import React, { useEffect, useState } from 'react';
 import ScriptsPanel from '../request/ScriptsPanel';
 import VariablesTable from '../editors/VariablesTable';
+import CaCertificateEditor from '../editors/CaCertificateEditor';
 import { emptyAuth } from '../../functions/RequestDefaults';
 import type { TreeTarget } from '../sidebar/SidebarTreeContext';
 import { Modal } from '../../../shared/components/modals/Modal';
@@ -17,7 +18,7 @@ import { VariableScopeProvider } from '../../contexts/VariableScopeContext';
 import type { Auth, Variable } from '../../../../interfaces/VulpesInterfaces';
 import { fieldLabelClass, primaryButtonClass, secondaryButtonClass } from '../editors/FormStyles';
 
-type SettingsSection = 'variables' | 'auth' | 'description' | 'scripts';
+type SettingsSection = 'variables' | 'auth' | 'certificates' | 'description' | 'scripts';
 
 interface CollectionSettingsModalProps {
   onClose: () => void;
@@ -30,6 +31,7 @@ const CollectionSettingsModal: React.FC<CollectionSettingsModalProps> = ({ targe
   const settingsTexts = dictionary.vulpes.collectionSettings;
   const [description, setDescription] = useState('');
   const [variables, setVariables] = useState<Variable[]>([]);
+  const [caCertificatePath, setCaCertificatePath] = useState('');
   const [auth, setAuth] = useState<Auth>(emptyAuth('none'));
   const [section, setSection] = useState<SettingsSection>('variables');
   const folder = target?.item ?? null;
@@ -40,6 +42,7 @@ const CollectionSettingsModal: React.FC<CollectionSettingsModalProps> = ({ targe
     const source = target.item;
     setSection(source ? 'auth' : 'variables');
     setVariables(target.collection.variables);
+    setCaCertificatePath(target.collection.caCertificatePath);
     setDescription(source ? source.description : target.collection.description);
     setAuth(source ? source.auth ?? emptyAuth('inherit') : target.collection.auth);
   }, [target]);
@@ -49,7 +52,7 @@ const CollectionSettingsModal: React.FC<CollectionSettingsModalProps> = ({ targe
     setSaving(true);
     try {
       if (target.item) await collectionActions.saveItem(target.collection.id, { ...target.item, auth, description });
-      else await collectionActions.updateCollection(target.collection, { auth, variables, description });
+      else await collectionActions.updateCollection(target.collection, { auth, variables, description, caCertificatePath });
       toast.success(settingsTexts.saved);
       onClose();
     } catch (error) {
@@ -90,6 +93,7 @@ const CollectionSettingsModal: React.FC<CollectionSettingsModalProps> = ({ targe
             tabs={[
               { key: 'variables', label: settingsTexts.variables, hidden: Boolean(folder), count: variables.length },
               { key: 'auth', label: dictionary.vulpes.request.authorization },
+              { key: 'certificates', label: settingsTexts.certificates, hidden: Boolean(folder) },
               { key: 'description', label: dictionary.vulpes.common.description },
               { key: 'scripts', label: 'Scripts', hidden: scripts.length === 0 },
             ]}
@@ -110,6 +114,9 @@ const CollectionSettingsModal: React.FC<CollectionSettingsModalProps> = ({ targe
             allowInherit={Boolean(folder)}
             inheritedHint={folder ? describeInheritedAuth(target.collection, folder.id) : undefined}
           />
+        )}
+        {section === 'certificates' && !folder && (
+          <CaCertificateEditor path={caCertificatePath} onChange={setCaCertificatePath} />
         )}
         {section === 'description' && (
           <div>

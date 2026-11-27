@@ -41,6 +41,7 @@ const Select: React.FC<SelectProps> = ({
 }) => {
   const { dictionary } = useTranslation();
   const [open, setOpen] = React.useState(false);
+  const wasOpenRef = React.useRef(false);
   const triggerRef = React.useRef<HTMLButtonElement | null>(null);
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
@@ -72,10 +73,9 @@ const Select: React.FC<SelectProps> = ({
       }
     } else {
       setActiveIndex(null);
-      if (triggerRef.current) {
-        triggerRef.current.focus({ preventScroll: true });
-      }
+      if (wasOpenRef.current) triggerRef.current?.focus({ preventScroll: true });
     }
+    wasOpenRef.current = open;
   }, [open, options, selectedOption]);
 
   const toggleOpen = () => {

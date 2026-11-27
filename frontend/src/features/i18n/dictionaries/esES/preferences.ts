@@ -177,6 +177,14 @@ export const preferences: Dictionary['preferences'] = {
       conflicted: { label: 'En conflicto', hint: 'Etiqueta !' },
     },
   },
+  vulpesLayout: {
+    below: 'Abajo',
+    beside: 'Al lado',
+    title: 'Diseño de Vulpes',
+    responsePosition: 'Posición de la respuesta',
+    description: 'Ajusta cómo se organiza el área de trabajo de Vulpes.',
+    responsePositionHint: 'Dónde aparece la respuesta respecto a la petición.',
+  },
   configErrors: {
     saveConfig: 'Error al guardar la configuración',
     saveColors: 'Error al guardar los colores',

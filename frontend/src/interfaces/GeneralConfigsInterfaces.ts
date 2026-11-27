@@ -1,3 +1,5 @@
+import type { ResponseLayout } from './VulpesInterfaces';
+
 export type ThemeBase = 'light' | 'dark';
 
 export type ConfigType = 'user' | 'theme' | 'colors';
@@ -19,6 +21,10 @@ export interface ModuleConfig {
   showOnHome: boolean;
   theme: ModuleThemePreference;
   customTheme: CustomThemeColors;
+}
+
+export interface VulpesPreferences {
+  responseLayout: ResponseLayout;
 }
 
 export interface SaveGeneralConfigPayload {

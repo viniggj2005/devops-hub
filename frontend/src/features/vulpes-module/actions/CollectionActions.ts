@@ -25,6 +25,7 @@ const collectionInput = (collection: Collection, changes: Partial<CollectionInpu
   name: collection.name,
   variables: collection.variables,
   description: collection.description,
+  caCertificatePath: collection.caCertificatePath,
   ...changes,
 });
 
@@ -44,6 +45,7 @@ export const collectionActions = {
       auth: emptyAuth('none'),
       variables: [],
       description: '',
+      caCertificatePath: '',
     });
     store().upsertCollection(collection);
     return collection;

@@ -7,6 +7,7 @@ import AuthEditor from '../editors/AuthEditor';
 import SectionTabs from '../editors/SectionTabs';
 import { Plus, Send, Trash2 } from 'lucide-react';
 import { useVulpesStore } from '../../VulpesStore';
+import { useResponseLayout } from '../../hooks/useResponseLayout';
 import KeyValueTable from '../editors/KeyValueTable';
 import VariableInput from '../editors/VariableInput';
 import RealtimeMessageLog from './RealtimeMessageLog';
@@ -32,6 +33,7 @@ const SocketIoRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, va
   const { dictionary, formatMessage } = useTranslation();
   const socketTexts = dictionary.vulpes.socketIo;
   const updateRequest = useVulpesStore((state) => state.updateRequest);
+  const responseLayout = useResponseLayout();
   const clearRealtimeEvents = useVulpesStore((state) => state.clearRealtimeEvents);
   const connected = runtime.connection === 'connected';
   const eventArguments = socketIo.arguments.length ? socketIo.arguments : [''];
@@ -68,9 +70,10 @@ const SocketIoRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, va
       </div>
 
       <SplitPane
+        layout={responseLayout}
         defaultRatio={0.45}
         storageKey="vulpes-realtime-split"
-        top={
+        request={
           <>
             <SectionTabs
               active={section}
@@ -233,7 +236,7 @@ const SocketIoRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, va
             </div>
           </>
         }
-        bottom={
+        response={
           <RealtimeMessageLog
             showEventNames
             events={runtime.events}

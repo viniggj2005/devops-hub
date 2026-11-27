@@ -13,6 +13,8 @@ export type BodyEncoding = 'text' | 'base64';
 
 export type ExportFormat = 'postman' | 'insomnia';
 
+export type ResponseLayout = 'below' | 'beside';
+
 export type CookieSameSite = '' | 'Lax' | 'Strict' | 'None';
 
 export type DescriptorSource = 'reflection' | 'proto';
@@ -213,6 +215,7 @@ export interface Collection {
   description: string;
   variables: Variable[];
   items: CollectionItem[];
+  caCertificatePath: string;
 }
 
 export interface CollectionInput {
@@ -220,6 +223,7 @@ export interface CollectionInput {
   name: string;
   description: string;
   variables: Variable[];
+  caCertificatePath: string;
 }
 
 export interface ItemMutationResult {

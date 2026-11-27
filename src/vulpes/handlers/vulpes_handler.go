@@ -139,14 +139,15 @@ func storeCollection(dataBase *gorm.DB, collection *models.VulpesCollectionModel
 
 func toCollectionDto(collection *models.VulpesCollectionModel, content vulpesDtos.CollectionContentDto) vulpesDtos.CollectionDto {
 	return vulpesDtos.CollectionDto{
-		ID:          collection.ID,
-		Name:        collection.Name,
-		Auth:        content.Auth,
-		Items:       content.Items,
-		Cookies:     content.Cookies,
-		Scripts:     content.Scripts,
-		Variables:   content.Variables,
-		Description: content.Description,
+		ID:                collection.ID,
+		Name:              collection.Name,
+		Auth:              content.Auth,
+		Items:             content.Items,
+		Cookies:           content.Cookies,
+		Scripts:           content.Scripts,
+		Variables:         content.Variables,
+		Description:       content.Description,
+		CaCertificatePath: content.CaCertificatePath,
 	}
 }
 
@@ -204,7 +205,12 @@ func (handlerStruct *VulpesHandlerStruct) CreateCollection(token string, input v
 		return nil, err
 	}
 
-	content := vulpesDtos.CollectionContentDto{Auth: input.Auth, Variables: input.Variables, Description: input.Description}
+	content := vulpesDtos.CollectionContentDto{
+		Auth:              input.Auth,
+		Variables:         input.Variables,
+		Description:       input.Description,
+		CaCertificatePath: strings.TrimSpace(input.CaCertificatePath),
+	}
 	return handlerStruct.createCollection(handlerStruct.database(), userID, name, content)
 }
 
@@ -242,6 +248,7 @@ func (handlerStruct *VulpesHandlerStruct) UpdateCollection(token string, collect
 		content.Auth = input.Auth
 		content.Variables = input.Variables
 		content.Description = input.Description
+		content.CaCertificatePath = strings.TrimSpace(input.CaCertificatePath)
 		if err := storeCollection(transaction, collection, &content); err != nil {
 			return err
 		}

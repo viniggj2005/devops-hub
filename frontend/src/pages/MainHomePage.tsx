@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Box, EyeOff, Settings } from 'lucide-react';
+import { ArrowUpRight, EyeOff, Settings } from 'lucide-react';
 import { useAppStore } from '../features/appFrame/AppStore';
 import { useTranslation } from '../features/i18n/useTranslation';
 import { appModules } from '../features/shared/constants/AppModules';
@@ -58,11 +58,11 @@ const MainHomePage: React.FC = () => {
 
             <main className="flex-1 flex flex-col items-center justify-center p-6">
                 <div className="max-w-5xl w-full">
-                    <div className="text-center mb-12">
-                        <h2 className="text-4xl md:text-5xl font-extrabold py-1.5 leading-tight mb-4 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                    <div className="text-center mb-8">
+                        <h2 className="text-3xl md:text-4xl font-extrabold py-1 leading-tight mb-2 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
                             {homeTexts.title}
                         </h2>
-                        <p className="text-lg text-gray-500 dark:text-zinc-400">
+                        <p className="text-base text-gray-500 dark:text-zinc-400">
                             {homeTexts.subtitle}
                         </p>
                     </div>
@@ -80,40 +80,42 @@ const MainHomePage: React.FC = () => {
                         </div>
                     )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                         {configsLoaded && visibleModules.map(module => {
                             const isActive = module.status === 'active';
                             return (
-                                <div
+                                <button
+                                    type="button"
                                     key={module.id}
+                                    disabled={!isActive}
+                                    title={isActive ? homeTexts.openModule : undefined}
                                     onClick={() => {
-                                        if (!isActive) return;
                                         openTab(module.id, module.title);
                                         if (module.homePath) navigate(module.homePath);
                                     }}
-                                    className={`group relative overflow-hidden rounded-3xl bg-white dark:bg-zinc-900/50 border border-gray-200 dark:border-white/5 p-8 ${isActive ? 'cursor-pointer hover:scale-[1.02] hover:shadow-2xl hover:shadow-blue-500/10' : 'opacity-70 cursor-not-allowed'} transition-all`}
+                                    className={`group relative overflow-hidden text-left rounded-2xl bg-white dark:bg-zinc-900/50 border border-gray-200 dark:border-white/5 p-5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${isActive ? 'cursor-pointer hover:-translate-y-0.5 hover:border-blue-500/30 hover:shadow-xl hover:shadow-blue-500/10' : 'opacity-70 cursor-not-allowed'}`}
                                 >
-                                    <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${module.color} opacity-0 group-hover:opacity-10 blur-3xl transition-opacity`} />
+                                    <div className={`absolute top-0 right-0 w-24 h-24 bg-gradient-to-br ${module.color} opacity-0 group-hover:opacity-10 blur-3xl transition-opacity`} />
 
-                                    <div className="flex items-start justify-between mb-6">
-                                        <div style={moduleIconBackground(modulesConfig[module.configName])} className={`p-4 rounded-2xl bg-gradient-to-br ${module.color} text-white shadow-lg shadow-blue-500/20`}>
-                                            <img src={module.icon} alt={module.title} className="w-14 h-14 brightness-0 invert" />
+                                    <div className="flex items-center gap-3 mb-3">
+                                        <div style={moduleIconBackground(modulesConfig[module.configName])} className={`p-2.5 rounded-xl bg-gradient-to-br ${module.color} shadow-md shadow-blue-500/20 shrink-0`}>
+                                            <img src={module.icon} alt="" className="w-7 h-7 brightness-0 invert" />
                                         </div>
-                                        <span className={`text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full ${statusBadgeClasses[module.status]}`}>
-                                            {dictionary.app.moduleStatus[module.status]}
-                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                            <h3 className="text-lg font-bold truncate group-hover:text-blue-500 transition-colors">{module.title}</h3>
+                                            <span className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${statusBadgeClasses[module.status]}`}>
+                                                {dictionary.app.moduleStatus[module.status]}
+                                            </span>
+                                        </div>
+                                        {isActive && (
+                                            <ArrowUpRight className="w-4 h-4 shrink-0 text-gray-300 dark:text-zinc-600 group-hover:text-blue-500 transition-colors" />
+                                        )}
                                     </div>
 
-                                    <h3 className="text-2xl font-bold mb-2 group-hover:text-blue-500 transition-colors">{module.title}</h3>
-                                    <p className="text-gray-500 dark:text-zinc-400 leading-relaxed">
+                                    <p className="text-sm text-gray-500 dark:text-zinc-400 leading-relaxed line-clamp-2">
                                         {dictionary.app.modules[module.configName]}
                                     </p>
-
-                                    <div className="mt-8 flex items-center gap-2 text-sm font-bold text-blue-500 opacity-0 group-hover:opacity-100 transition-all translate-x-[-10px] group-hover:translate-x-0">
-                                        {homeTexts.openModule}
-                                        <Box className="w-4 h-4 rotate-[-45deg]" />
-                                    </div>
-                                </div>
+                                </button>
                             );
                         })}
                     </div>

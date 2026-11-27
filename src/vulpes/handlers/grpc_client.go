@@ -2,7 +2,6 @@ package vulpesHandlers
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -51,14 +50,14 @@ type grpcStreamSession struct {
 	sendClosed bool
 }
 
-func dialGrpc(grpcRequest vulpesDtos.GrpcRequestDto) (*grpc.ClientConn, error) {
+func dialGrpc(grpcRequest vulpesDtos.GrpcRequestDto, trust tlsTrust) (*grpc.ClientConn, error) {
 	address, secure, err := vulpesFunctions.ParseGrpcTarget(grpcRequest.Url, grpcRequest.UseTls)
 	if err != nil {
 		return nil, err
 	}
 	transportCredentials := insecure.NewCredentials()
 	if secure {
-		transportCredentials = credentials.NewTLS(&tls.Config{InsecureSkipVerify: grpcRequest.SkipTlsVerify})
+		transportCredentials = credentials.NewTLS(trust.config(grpcRequest.SkipTlsVerify))
 	}
 	return grpc.NewClient(address,
 		grpc.WithTransportCredentials(transportCredentials),
@@ -104,7 +103,7 @@ func (handlerStruct *VulpesClientHandlerStruct) prepareGrpcCall(callContext cont
 	if err := plan.resolver.TakeError(); err != nil {
 		return nil, nil, err
 	}
-	connection, err := dialGrpc(grpcRequest)
+	connection, err := dialGrpc(grpcRequest, plan.trust)
 	if err != nil {
 		return nil, nil, err
 	}
