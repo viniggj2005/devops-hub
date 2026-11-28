@@ -75,7 +75,7 @@ export function AppFrame() {
     if (type === 'settings') return <Settings className="w-4 h-4 text-gray-500" />;
     if (type === 'ferretshell') return <Terminal className="w-4 h-4 text-purple-500" />;
     if (type === 'vulpes') return <VulpesModuleIcon className="w-4 h-4 text-amber-500" />;
-    if (type === 'talpadb') return <TalpadbModuleIcon className="w-4 h-4 text-cyan-500" />;
+    if (type === 'talpadb') return <TalpadbModuleIcon className="w-5 h-5 text-cyan-500" />;
     if (type === 'octohub') return <img src="/gitoctocat.svg" className="w-4 h-4 brightness-0 dark:invert" />;
     return null;
   };
