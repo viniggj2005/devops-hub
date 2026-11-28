@@ -6,6 +6,7 @@ import CodeEditor from '../editors/CodeEditor';
 import AuthEditor from '../editors/AuthEditor';
 import SectionTabs from '../editors/SectionTabs';
 import { useVulpesStore } from '../../VulpesStore';
+import { usePanelLayout } from '../../../settings/hooks/usePanelLayout';
 import VariableInput from '../editors/VariableInput';
 import RealtimeMessageLog from './RealtimeMessageLog';
 import { requestActions } from '../../actions/RequestActions';
@@ -34,6 +35,7 @@ const MqttRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
     { kind: 'binary', label: dictionary.vulpes.realtime.binaryKind },
   ];
   const updateRequest = useVulpesStore((state) => state.updateRequest);
+  const responseLayout = usePanelLayout('vulpes');
   const clearRealtimeEvents = useVulpesStore((state) => state.clearRealtimeEvents);
   const connected = runtime.connection === 'connected';
 
@@ -68,9 +70,10 @@ const MqttRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
       </div>
 
       <SplitPane
+        layout={responseLayout}
         defaultRatio={0.46}
         storageKey="vulpes-realtime-split"
-        top={
+        request={
           <>
             <SectionTabs
               active={section}
@@ -381,7 +384,7 @@ const MqttRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
             </div>
           </>
         }
-        bottom={
+        response={
           <RealtimeMessageLog
             showEventNames
             events={runtime.events}

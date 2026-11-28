@@ -6,6 +6,7 @@ import CodeEditor from '../editors/CodeEditor';
 import AuthEditor from '../editors/AuthEditor';
 import SectionTabs from '../editors/SectionTabs';
 import { useVulpesStore } from '../../VulpesStore';
+import { usePanelLayout } from '../../../settings/hooks/usePanelLayout';
 import KeyValueTable from '../editors/KeyValueTable';
 import VariableInput from '../editors/VariableInput';
 import RealtimeMessageLog from './RealtimeMessageLog';
@@ -30,6 +31,7 @@ const WebSocketRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, v
     { kind: 'binary', label: dictionary.vulpes.realtime.binaryKind },
   ];
   const updateRequest = useVulpesStore((state) => state.updateRequest);
+  const responseLayout = usePanelLayout('vulpes');
   const clearRealtimeEvents = useVulpesStore((state) => state.clearRealtimeEvents);
   const connected = runtime.connection === 'connected';
 
@@ -58,9 +60,10 @@ const WebSocketRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, v
       </div>
 
       <SplitPane
+        layout={responseLayout}
         defaultRatio={0.42}
         storageKey="vulpes-realtime-split"
-        top={
+        request={
           <>
             <SectionTabs
               active={section}
@@ -150,7 +153,7 @@ const WebSocketRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, v
             </div>
           </>
         }
-        bottom={
+        response={
           <RealtimeMessageLog
             events={runtime.events}
             onClear={() => clearRealtimeEvents(tab.id)}

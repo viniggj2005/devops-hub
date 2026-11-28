@@ -49,7 +49,7 @@ func (cache *oauth2TokenCache) store(key string, token vulpesFunctions.OAuth2Tok
 	cache.tokens[key] = cachedAccessToken{accessToken: token.AccessToken, expiresAt: now.Add(token.ExpiresIn - oauth2ExpiryMargin)}
 }
 
-func (handlerStruct *VulpesClientHandlerStruct) materializeAuth(callContext context.Context, auth vulpesDtos.AuthDto) (vulpesDtos.AuthDto, error) {
+func (handlerStruct *VulpesClientHandlerStruct) materializeAuth(callContext context.Context, auth vulpesDtos.AuthDto, trust tlsTrust) (vulpesDtos.AuthDto, error) {
 	switch auth.Type {
 	case vulpesDtos.AuthJwt:
 		token, err := vulpesFunctions.SignJwt(auth)
@@ -58,7 +58,7 @@ func (handlerStruct *VulpesClientHandlerStruct) materializeAuth(callContext cont
 		}
 		return vulpesDtos.AuthDto{Type: vulpesDtos.AuthBearer, Token: token}, nil
 	case vulpesDtos.AuthOAuth2:
-		token, err := handlerStruct.oauth2AccessToken(callContext, auth)
+		token, err := handlerStruct.oauth2AccessToken(callContext, auth, trust)
 		if err != nil {
 			return auth, err
 		}
@@ -67,12 +67,12 @@ func (handlerStruct *VulpesClientHandlerStruct) materializeAuth(callContext cont
 	return auth, nil
 }
 
-func (handlerStruct *VulpesClientHandlerStruct) oauth2AccessToken(callContext context.Context, auth vulpesDtos.AuthDto) (string, error) {
+func (handlerStruct *VulpesClientHandlerStruct) oauth2AccessToken(callContext context.Context, auth vulpesDtos.AuthDto, trust tlsTrust) (string, error) {
 	cacheKey := vulpesFunctions.OAuth2CacheKey(auth)
 	if accessToken, found := handlerStruct.oauth2Tokens.find(cacheKey, time.Now()); found {
 		return accessToken, nil
 	}
-	client := &http.Client{Transport: handlerStruct.httpTransports.secure, Timeout: oauth2RequestTimeout}
+	client := &http.Client{Transport: handlerStruct.httpTransports.pick(trust, false), Timeout: oauth2RequestTimeout}
 	token, err := vulpesFunctions.RequestOAuth2Token(callContext, client, auth)
 	if err != nil {
 		return "", err

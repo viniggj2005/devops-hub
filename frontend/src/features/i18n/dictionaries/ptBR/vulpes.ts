@@ -269,6 +269,13 @@ export const vulpes = {
     collectionTitle: 'Configurações da coleção',
     markdownDescription: 'Descrição (Markdown)',
     variablesHint: 'Use como {{nome}} em qualquer requisição da coleção. Você também pode pressionar {space} ou {slash} no valor para vincular o resultado de outra requisição.',
+    chooseFile: 'Selecionar arquivo',
+    certificates: 'Certificados',
+    caCertificate: 'Certificado de CA',
+    noCaCertificate: 'Nenhum certificado selecionado; usando apenas as CAs do sistema',
+    caCertificateHint: 'Arquivo PEM ou DER com a CA usada para validar os servidores TLS desta coleção (HTTP, WebSocket, Socket.IO, MQTT e gRPC). As CAs do sistema continuam confiáveis. Aceita variáveis.',
+    removeCaCertificate: 'Remover certificado',
+    caCertificatePlaceholder: 'Caminho do arquivo .pem, .crt ou .cer',
   },
   environments: {
     title: 'Ambientes',

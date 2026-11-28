@@ -137,11 +137,32 @@ func (handlerStruct *GitBranchHandler) ChangeBranch(ctx context.Context, targetB
 
 	return nil
 }
-func (handlerStruct *GitBranchHandler) DeleteBranch(ctx context.Context, branch string) error {
-	args := []string{"branch", "-d", branch}
-	_, err := handlerStruct.gitHandler.runGitCommand(ctx, args)
-	if err != nil {
+
+func (handlerStruct *GitBranchHandler) isBranchMerged(ctx context.Context, branch string) bool {
+	target := "HEAD"
+	if _, err := handlerStruct.gitHandler.runGitCommand(ctx, []string{"rev-parse", "--verify", "--quiet", branch + "@{upstream}"}); err == nil {
+		target = branch + "@{upstream}"
+	}
+	_, err := handlerStruct.gitHandler.runGitCommand(ctx, []string{"merge-base", "--is-ancestor", "refs/heads/" + branch, target})
+	return err == nil
+}
+
+func (handlerStruct *GitBranchHandler) DeleteBranch(ctx context.Context, branch string, force bool) error {
+	if err := validBranchArgument(branch); err != nil {
 		return err
+	}
+	if currentBranch, _ := handlerStruct.GetCurrentBranch(ctx); currentBranch == branch {
+		return appErrors.New("octohub.deleteCurrentBranch", "não é possível excluir a branch atual ({branch}); troque de branch antes").With("branch", branch)
+	}
+	if !force && !handlerStruct.isBranchMerged(ctx, branch) {
+		return appErrors.New("octohub.branchNotMerged", "a branch {branch} tem commits que não estão em nenhuma outra branch").With("branch", branch)
+	}
+	deleteFlag := "-d"
+	if force {
+		deleteFlag = "-D"
+	}
+	if _, err := handlerStruct.gitHandler.runGitCommand(ctx, []string{"branch", deleteFlag, branch}); err != nil {
+		return appErrors.Wrap("octohub.deleteBranchFailed", "erro ao excluir a branch {branch}", err).With("branch", branch)
 	}
 	handlerStruct.gitHandler.clearLocalCommits(ctx)
 	return nil

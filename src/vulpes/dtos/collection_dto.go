@@ -218,30 +218,33 @@ type CollectionItemDto struct {
 }
 
 type CollectionContentDto struct {
-	Auth        AuthDto             `json:"auth"`
-	Items       []CollectionItemDto `json:"items"`
-	Cookies     []CookieDto         `json:"cookies"`
-	Scripts     []ScriptDto         `json:"scripts"`
-	Variables   []VariableDto       `json:"variables"`
-	Description string              `json:"description"`
+	Auth              AuthDto             `json:"auth"`
+	Items             []CollectionItemDto `json:"items"`
+	Cookies           []CookieDto         `json:"cookies"`
+	Scripts           []ScriptDto         `json:"scripts"`
+	Variables         []VariableDto       `json:"variables"`
+	Description       string              `json:"description"`
+	CaCertificatePath string              `json:"caCertificatePath"`
 }
 
 type CollectionDto struct {
-	ID          uint                `json:"id"`
-	Name        string              `json:"name"`
-	Auth        AuthDto             `json:"auth"`
-	Items       []CollectionItemDto `json:"items"`
-	Cookies     []CookieDto         `json:"cookies"`
-	Scripts     []ScriptDto         `json:"scripts"`
-	Variables   []VariableDto       `json:"variables"`
-	Description string              `json:"description"`
+	ID                uint                `json:"id"`
+	Name              string              `json:"name"`
+	Auth              AuthDto             `json:"auth"`
+	Items             []CollectionItemDto `json:"items"`
+	Cookies           []CookieDto         `json:"cookies"`
+	Scripts           []ScriptDto         `json:"scripts"`
+	Variables         []VariableDto       `json:"variables"`
+	Description       string              `json:"description"`
+	CaCertificatePath string              `json:"caCertificatePath"`
 }
 
 type CollectionInputDto struct {
-	Name        string        `json:"name"`
-	Auth        AuthDto       `json:"auth"`
-	Variables   []VariableDto `json:"variables"`
-	Description string        `json:"description"`
+	Name              string        `json:"name"`
+	Auth              AuthDto       `json:"auth"`
+	Variables         []VariableDto `json:"variables"`
+	Description       string        `json:"description"`
+	CaCertificatePath string        `json:"caCertificatePath"`
 }
 
 type ItemMutationResultDto struct {

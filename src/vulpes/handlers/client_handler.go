@@ -2,7 +2,6 @@ package vulpesHandlers
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/base64"
 	"fmt"
 	"net/http"
@@ -28,35 +27,13 @@ const (
 
 var errSessionNotFound = appErrors.New("vulpes.connectionNotFound", "conexão não encontrada; conecte novamente")
 
-var protoFilesFilter = desktop.FileFilter{DisplayName: "Protocol Buffers (*.proto)", Pattern: "*.proto"}
+var (
+	protoFilesFilter         = desktop.FileFilter{DisplayName: "Protocol Buffers (*.proto)", Pattern: "*.proto"}
+	caCertificateFilesFilter = desktop.FileFilter{DisplayName: "Certificados (*.pem, *.crt, *.cer, *.der)", Pattern: "*.pem;*.crt;*.cer;*.der"}
+)
 
 type realtimeSession interface {
 	close()
-}
-
-type transportPair struct {
-	secure   *http.Transport
-	insecure *http.Transport
-}
-
-func newTransportPair(allowHttp2 bool) transportPair {
-	build := func(skipVerify bool) *http.Transport {
-		transport := http.DefaultTransport.(*http.Transport).Clone()
-		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: skipVerify}
-		if !allowHttp2 {
-			transport.ForceAttemptHTTP2 = false
-			transport.TLSNextProto = map[string]func(string, *tls.Conn) http.RoundTripper{}
-		}
-		return transport
-	}
-	return transportPair{secure: build(false), insecure: build(true)}
-}
-
-func (pair transportPair) pick(skipVerify bool) *http.Transport {
-	if skipVerify {
-		return pair.insecure
-	}
-	return pair.secure
 }
 
 type storedResponse struct {
@@ -73,8 +50,8 @@ type VulpesClientHandlerStruct struct {
 	emitToWindow      func(windowName string, name string, data any)
 	sessionsMutex     sync.Mutex
 	responsesMutex    sync.Mutex
-	httpTransports    transportPair
-	upgradeTransports transportPair
+	httpTransports    *transportCache
+	upgradeTransports *transportCache
 }
 
 func NewVulpesClientHandler(vulpesHandler *VulpesHandlerStruct) *VulpesClientHandlerStruct {
@@ -84,8 +61,8 @@ func NewVulpesClientHandler(vulpesHandler *VulpesHandlerStruct) *VulpesClientHan
 		responses:         map[string]storedResponse{},
 		oauth2Tokens:      newOAuth2TokenCache(),
 		emitToWindow:      desktop.EmitToWindow,
-		httpTransports:    newTransportPair(true),
-		upgradeTransports: newTransportPair(false),
+		httpTransports:    newTransportCache(true),
+		upgradeTransports: newTransportCache(false),
 	}
 }
 
@@ -99,8 +76,8 @@ func (handlerStruct *VulpesClientHandlerStruct) ServiceShutdown() error {
 	for _, session := range handlerStruct.detachSessions(func(string) bool { return true }) {
 		session.close()
 	}
-	handlerStruct.httpTransports.secure.CloseIdleConnections()
-	handlerStruct.httpTransports.insecure.CloseIdleConnections()
+	handlerStruct.httpTransports.closeIdleConnections()
+	handlerStruct.upgradeTransports.closeIdleConnections()
 	return nil
 }
 
@@ -113,6 +90,7 @@ func (handlerStruct *VulpesClientHandlerStruct) baseContext() context.Context {
 
 type executionPlan struct {
 	auth         vulpesDtos.AuthDto
+	trust        tlsTrust
 	userID       uint
 	request      vulpesDtos.RequestDto
 	resolver     *vulpesFunctions.VariableResolver
@@ -144,14 +122,19 @@ func (handlerStruct *VulpesClientHandlerStruct) planExecution(callContext contex
 		chain := append(slices.Clone(pendingItemIDs), input.Scope.ItemID)
 		resolver.UseResponses(handlerStruct.responseSource(callContext, userID, input.Scope, content, chain))
 	}
+	trust, err := collectionTrust(resolver, content)
+	if err != nil {
+		return nil, err
+	}
 	request := input.Request
 	vulpesFunctions.NormalizeRequest(&request)
-	auth, err := handlerStruct.materializeAuth(callContext, resolver.ResolveAuth(vulpesFunctions.EffectiveAuth(content, input.Scope.ItemID, request.Auth)))
+	auth, err := handlerStruct.materializeAuth(callContext, resolver.ResolveAuth(vulpesFunctions.EffectiveAuth(content, input.Scope.ItemID, request.Auth)), trust)
 	if err != nil {
 		return nil, err
 	}
 	plan := &executionPlan{
 		auth:         auth,
+		trust:        trust,
 		userID:       userID,
 		request:      request,
 		resolver:     resolver,
@@ -390,4 +373,14 @@ func (handlerStruct *VulpesClientHandlerStruct) SaveResponseBody(callContext con
 		return "", err
 	}
 	return path, nil
+}
+
+func (handlerStruct *VulpesClientHandlerStruct) ChooseCaCertificateFile(callContext context.Context, token string) (string, error) {
+	if _, err := handlerStruct.vulpes.authenticate(token); err != nil {
+		return "", err
+	}
+	return desktop.ChooseFile(callContext, desktop.FileDialogOptions{
+		Title:   "Selecionar certificado de CA",
+		Filters: []desktop.FileFilter{caCertificateFilesFilter, allFilesFilter},
+	})
 }

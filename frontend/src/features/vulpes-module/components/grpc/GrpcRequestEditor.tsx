@@ -6,6 +6,7 @@ import { useTranslation } from '../../../i18n/useTranslation';
 import React, { useMemo, useState } from 'react';
 import SectionTabs from '../editors/SectionTabs';
 import { useVulpesStore } from '../../VulpesStore';
+import { usePanelLayout } from '../../../settings/hooks/usePanelLayout';
 import KeyValueTable from '../editors/KeyValueTable';
 import VariableInput from '../editors/VariableInput';
 import GrpcResponseViewer from './GrpcResponseViewer';
@@ -81,6 +82,7 @@ const GrpcRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
   const [section, setSection] = useState<GrpcSection>('message');
   const patchRuntime = useVulpesStore((state) => state.patchRuntime);
   const updateRequest = useVulpesStore((state) => state.updateRequest);
+  const responseLayout = usePanelLayout('vulpes');
   const clearRealtimeEvents = useVulpesStore((state) => state.clearRealtimeEvents);
 
   const selectedMethod = useMemo(
@@ -176,9 +178,10 @@ const GrpcRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
       </div>
 
       <SplitPane
+        layout={responseLayout}
         defaultRatio={0.5}
         storageKey="vulpes-grpc-split"
-        top={
+        request={
           <>
             <SectionTabs
               active={section}
@@ -327,7 +330,7 @@ const GrpcRequestEditor: React.FC<ProtocolEditorProps> = ({ tab, runtime, variab
             </div>
           </>
         }
-        bottom={
+        response={
           isStreaming || streamActive ? (
             <>
               <div className="flex items-center justify-between px-3 py-1 border-b border-gray-200 dark:border-white/5 flex-shrink-0">

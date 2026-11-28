@@ -177,6 +177,14 @@ export const preferences: Dictionary['preferences'] = {
       conflicted: { label: 'En conflicto', hint: 'Etiqueta !' },
     },
   },
+  panelLayout: {
+    below: 'Abajo',
+    beside: 'Al lado',
+    title: 'Diseño de paneles',
+    vulpesPosition: 'Posición de la respuesta de las peticiones',
+    talpadbPosition: 'Posición de los resultados de las consultas',
+    description: 'Elige dónde aparecen las respuestas y los resultados en cada módulo.',
+  },
   configErrors: {
     saveConfig: 'Error al guardar la configuración',
     saveColors: 'Error al guardar los colores',

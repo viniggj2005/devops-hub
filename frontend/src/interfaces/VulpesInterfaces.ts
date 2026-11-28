@@ -213,6 +213,7 @@ export interface Collection {
   description: string;
   variables: Variable[];
   items: CollectionItem[];
+  caCertificatePath: string;
 }
 
 export interface CollectionInput {
@@ -220,6 +221,7 @@ export interface CollectionInput {
   name: string;
   description: string;
   variables: Variable[];
+  caCertificatePath: string;
 }
 
 export interface ItemMutationResult {

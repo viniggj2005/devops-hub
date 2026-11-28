@@ -3,6 +3,7 @@ import { currentDictionary } from '../../../../i18n/TranslateError';
 import { indentWithTab } from '@codemirror/commands';
 import { useTheme } from '../../../../../hooks/use-theme';
 import { sql, type SQLNamespace } from '@codemirror/lang-sql';
+import { formatSql } from '../../../functions/SqlFormatting';
 import { engineInfo } from '../../../functions/DatabaseEngines';
 import { Compartment, EditorState, Prec } from '@codemirror/state';
 import { diagnosticCount, setDiagnostics } from '@codemirror/lint';
@@ -24,6 +25,7 @@ import {
 
 export interface SqlEditorHandle {
   focus: () => void;
+  format: () => void;
   getValue: () => string;
   setValue: (value: string) => void;
   getSelection: () => { text: string; from: number; to: number };
@@ -34,6 +36,7 @@ interface SqlEditorProps {
   readOnly?: boolean;
   onRun?: () => void;
   onSave?: () => void;
+  onFormat?: () => void;
   placeholder?: string;
   initialValue?: string;
   schema?: SQLNamespace;
@@ -73,6 +76,7 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(
       onRun,
       schema,
       onSave,
+      onFormat,
       onChange,
       onExplain,
       placeholder,
@@ -93,8 +97,10 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(
     );
     const containerRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
-    const callbacks = useRef({ onRun, onExplain, onSave, onChange });
-    callbacks.current = { onRun, onExplain, onSave, onChange };
+    const engineRef = useRef(engine);
+    const callbacks = useRef({ onRun, onSave, onFormat, onChange, onExplain });
+    engineRef.current = engine;
+    callbacks.current = { onRun, onSave, onFormat, onChange, onExplain };
     const compartments = useMemo(
       () => ({
         theme: new Compartment(),
@@ -136,6 +142,11 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(
                 {
                   key: 'Mod-s',
                   run: runCommand(() => callbacks.current.onSave?.()),
+                  preventDefault: true,
+                },
+                {
+                  key: 'Shift-Alt-f',
+                  run: runCommand(() => callbacks.current.onFormat?.()),
                   preventDefault: true,
                 },
               ])
@@ -211,6 +222,22 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(
             from: range.from,
             to: range.to,
           };
+        },
+        format: () => {
+          const view = viewRef.current;
+          if (!view || view.state.readOnly) return;
+          const range = view.state.selection.main;
+          const from = range.empty ? 0 : range.from;
+          const to = range.empty ? view.state.doc.length : range.to;
+          const source = view.state.sliceDoc(from, to);
+          if (!source.trim()) return;
+          const formatted = formatSql(source, engineRef.current);
+          if (formatted === source) return;
+          view.dispatch({
+            changes: { from, to, insert: formatted },
+            selection: range.empty ? undefined : { anchor: from, head: from + formatted.length },
+            scrollIntoView: true,
+          });
         },
         focus: () => viewRef.current?.focus(),
         markError: (position: number | null, message = currentDictionary().talpadb.messages.errorSeverity) => {

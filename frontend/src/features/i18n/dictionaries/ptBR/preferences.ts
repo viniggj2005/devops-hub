@@ -175,6 +175,14 @@ export const preferences = {
       conflicted: { label: 'Em conflito', hint: 'Etiqueta !' },
     },
   },
+  panelLayout: {
+    below: 'Embaixo',
+    beside: 'Ao lado',
+    title: 'Layout dos painéis',
+    vulpesPosition: 'Posição da resposta das requisições',
+    talpadbPosition: 'Posição dos resultados das queries',
+    description: 'Escolha onde respostas e resultados aparecem em cada módulo.',
+  },
   configErrors: {
     saveConfig: 'Falha ao salvar a configuração',
     saveColors: 'Falha ao salvar as cores',

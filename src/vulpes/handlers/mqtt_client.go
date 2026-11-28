@@ -69,11 +69,9 @@ func (handlerStruct *VulpesClientHandlerStruct) dialMqttConnection(
 	case "tls":
 		dialer := tls.Dialer{
 			NetDialer: &net.Dialer{Timeout: dialTimeout},
-			Config: &tls.Config{
-				ServerName:         endpoint.ServerName,
-				InsecureSkipVerify: skipTlsVerify,
-			},
+			Config:    plan.trust.config(skipTlsVerify),
 		}
+		dialer.Config.ServerName = endpoint.ServerName
 		connection, err := dialer.DialContext(callContext, "tcp", endpoint.Address)
 		if err != nil {
 			return nil, describeRequestError(err, callContext)
@@ -82,7 +80,7 @@ func (handlerStruct *VulpesClientHandlerStruct) dialMqttConnection(
 	case "ws", "wss":
 		wsUrl := vulpesFunctions.AppendQuery(endpoint.WsEndpoint, authEntries.Query)
 		headers := requestHeaders(nil, authEntries)
-		wsConnection, err := handlerStruct.dialRealtime(callContext, wsUrl, headers, []string{"mqtt"}, skipTlsVerify, plan.httpCookieJar())
+		wsConnection, err := handlerStruct.dialRealtime(callContext, wsUrl, headers, []string{"mqtt"}, skipTlsVerify, plan)
 		if err != nil {
 			return nil, err
 		}

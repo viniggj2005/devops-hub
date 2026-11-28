@@ -21,6 +21,12 @@ export interface ModuleConfig {
   customTheme: CustomThemeColors;
 }
 
+export type PanelLayout = 'below' | 'beside';
+
+export type PanelLayoutModule = 'vulpes' | 'talpadb';
+
+export type PanelLayouts = Record<PanelLayoutModule, PanelLayout>;
+
 export interface SaveGeneralConfigPayload {
   configType: ConfigType;
   moduleName: ConfigurableModule;

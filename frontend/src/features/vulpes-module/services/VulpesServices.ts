@@ -182,6 +182,10 @@ export const VulpesServices = {
     return ClientApi.ChooseRequestFile(token);
   },
 
+  chooseCaCertificateFile(token: string) {
+    return ClientApi.ChooseCaCertificateFile(token);
+  },
+
   async chooseProtoFiles(token: string): Promise<string[]> {
     return (await ClientApi.ChooseProtoFiles(token)) ?? [];
   },
