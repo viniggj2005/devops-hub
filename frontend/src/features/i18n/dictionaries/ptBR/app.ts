@@ -59,6 +59,7 @@ export const app = {
     octohub: 'Repositórios Git, branches, commits e integração com GitHub e GitLab.',
     talpadb: 'Conecte-se a bancos PostgreSQL, SQLite e Oracle, explore objetos e execute queries.',
     vulpes: 'Cliente de APIs no estilo Postman: coleções, ambientes e requisições HTTP, gRPC, WebSocket, Socket.IO e MQTT.',
+    lynxmodeler: 'Modelagem visual de bancos PostgreSQL e Oracle: diagrama ER, importação do pgModeler e geração de DDL.',
   },
   auth: {
     accountNotCreated: 'A conta não foi criada.',

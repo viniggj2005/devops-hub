@@ -1,0 +1,245 @@
+import React from 'react';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { useTranslation } from '../../../i18n/useTranslation';
+import { type TabProps, typeListId, parseOptionalNumber } from './EditorTypes';
+import { accentLink, compactInput, iconButton, toggleChip } from '../../components/FormStyles';
+import { createColumn, removeColumn, renameColumn } from '../../functions/ModelEditing';
+import type { ModelColumn, ModelTable } from '../../../../interfaces/LynxModelerInterfaces';
+
+const headerCell =
+  'px-1 py-1.5 text-left text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-zinc-500';
+
+const togglePrimaryKey = (table: ModelTable, columnName: string): ModelTable => {
+  const currentColumns = table.primaryKey?.columns ?? [];
+  const isMember = currentColumns.includes(columnName);
+  const columns = isMember
+    ? currentColumns.filter((name) => name !== columnName)
+    : [...currentColumns, columnName];
+  return {
+    ...table,
+    primaryKey: columns.length
+      ? { name: table.primaryKey?.name || `${table.name}_pk`, columns }
+      : null,
+    columns: isMember
+      ? table.columns
+      : table.columns.map((column) =>
+          column.name === columnName ? { ...column, notNull: true } : column
+        ),
+  };
+};
+
+const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateTable }) => {
+  const { dictionary } = useTranslation();
+  const editorTexts = dictionary.lynxmodeler.editor;
+  const primaryKeyColumns = new Set(table.primaryKey?.columns ?? []);
+  const findCatalogType = (dataType: string) =>
+    catalog.find((option) => option.name.toLowerCase() === dataType.trim().toLowerCase());
+
+  const updateColumn = (columnId: string, field: keyof ModelColumn, patch: Partial<ModelColumn>) =>
+    updateTable(
+      (current) => ({
+        ...current,
+        columns: current.columns.map((column) =>
+          column.id === columnId ? { ...column, ...patch } : column
+        ),
+      }),
+      `${table.id}:${columnId}:${field}`
+    );
+
+  const changeType = (column: ModelColumn, dataType: string) => {
+    const knownType = findCatalogType(dataType);
+    const keepsLength = !knownType || knownType.length !== 'none';
+    updateColumn(column.id, 'dataType', {
+      dataType,
+      length: keepsLength ? column.length : null,
+      scale: keepsLength && knownType?.scale !== false ? column.scale : null,
+    });
+  };
+
+  const moveColumn = (columnPosition: number, offset: number) =>
+    updateTable((current) => {
+      const columns = [...current.columns];
+      const [moved] = columns.splice(columnPosition, 1);
+      columns.splice(columnPosition + offset, 0, moved);
+      return { ...current, columns };
+    });
+
+  const addColumn = () =>
+    updateTable((current) => ({
+      ...current,
+      columns: [...current.columns, createColumn(current, model.dialect)],
+    }));
+
+  return (
+    <div className="p-3 space-y-2">
+      {table.columns.length === 0 ? (
+        <p className="px-1 py-4 text-xs text-gray-400">{editorTexts.noColumns}</p>
+      ) : (
+        <table className="w-full border-separate border-spacing-y-1">
+          <thead>
+            <tr>
+              <th className={`${headerCell} w-[18%]`}>{editorTexts.name}</th>
+              <th className={`${headerCell} w-[16%]`}>{editorTexts.type}</th>
+              <th className={`${headerCell} w-14`}>{editorTexts.length}</th>
+              <th className={`${headerCell} w-12`}>{editorTexts.scale}</th>
+              <th className={`${headerCell} w-[104px]`} />
+              <th className={`${headerCell} w-[14%]`}>{editorTexts.defaultValue}</th>
+              <th className={headerCell}>{editorTexts.comment}</th>
+              <th className={`${headerCell} w-[88px]`} />
+            </tr>
+          </thead>
+          <tbody>
+            {table.columns.map((column, columnPosition) => {
+              const supportsScale = findCatalogType(column.dataType)?.scale ?? true;
+              return (
+                <tr key={column.id} className="align-middle">
+                  <td className="px-1">
+                    <input
+                      value={column.name}
+                      title={editorTexts.name}
+                      className={`${compactInput} font-mono`}
+                      onChange={(event) =>
+                        change(
+                          (current) =>
+                            renameColumn(current, table.id, column.name, event.target.value),
+                          `${table.id}:${column.id}:name`
+                        )
+                      }
+                    />
+                  </td>
+                  <td className="px-1">
+                    <input
+                      value={column.dataType}
+                      title={editorTexts.type}
+                      list={typeListId(model.dialect)}
+                      className={`${compactInput} font-mono`}
+                      onChange={(event) => changeType(column, event.target.value)}
+                    />
+                  </td>
+                  <td className="px-1">
+                    <input
+                      inputMode="numeric"
+                      title={editorTexts.length}
+                      value={column.length ?? ''}
+                      className={`${compactInput} text-right`}
+                      onChange={(event) =>
+                        updateColumn(column.id, 'length', {
+                          length: parseOptionalNumber(event.target.value),
+                        })
+                      }
+                    />
+                  </td>
+                  <td className="px-1">
+                    <input
+                      inputMode="numeric"
+                      title={editorTexts.scale}
+                      disabled={!supportsScale}
+                      value={column.scale ?? ''}
+                      className={`${compactInput} text-right disabled:opacity-30`}
+                      onChange={(event) =>
+                        updateColumn(column.id, 'scale', {
+                          scale: parseOptionalNumber(event.target.value),
+                        })
+                      }
+                    />
+                  </td>
+                  <td className="px-1">
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        title={editorTexts.flags.PK}
+                        className={toggleChip(primaryKeyColumns.has(column.name))}
+                        onClick={() =>
+                          updateTable((current) => togglePrimaryKey(current, column.name))
+                        }
+                      >
+                        PK
+                      </button>
+                      <button
+                        title={editorTexts.flags.NN}
+                        className={toggleChip(column.notNull)}
+                        onClick={() =>
+                          updateColumn(column.id, 'notNull', { notNull: !column.notNull })
+                        }
+                      >
+                        NN
+                      </button>
+                      <button
+                        title={editorTexts.flags.ID}
+                        className={toggleChip(column.identity)}
+                        onClick={() =>
+                          updateColumn(column.id, 'identity', {
+                            identity: !column.identity,
+                            defaultValue: column.identity ? column.defaultValue : '',
+                          })
+                        }
+                      >
+                        ID
+                      </button>
+                    </div>
+                  </td>
+                  <td className="px-1">
+                    <input
+                      disabled={column.identity}
+                      title={editorTexts.defaultValue}
+                      value={column.defaultValue ?? ''}
+                      className={`${compactInput} font-mono disabled:opacity-30`}
+                      onChange={(event) =>
+                        updateColumn(column.id, 'defaultValue', {
+                          defaultValue: event.target.value,
+                        })
+                      }
+                    />
+                  </td>
+                  <td className="px-1">
+                    <input
+                      title={editorTexts.comment}
+                      value={column.comment ?? ''}
+                      className={compactInput}
+                      onChange={(event) =>
+                        updateColumn(column.id, 'comment', { comment: event.target.value })
+                      }
+                    />
+                  </td>
+                  <td className="px-1">
+                    <div className="flex items-center justify-end">
+                      <button
+                        title={editorTexts.moveUp}
+                        disabled={columnPosition === 0}
+                        className={iconButton}
+                        onClick={() => moveColumn(columnPosition, -1)}
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        title={editorTexts.moveDown}
+                        disabled={columnPosition === table.columns.length - 1}
+                        className={iconButton}
+                        onClick={() => moveColumn(columnPosition, 1)}
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        title={editorTexts.remove}
+                        className={`${iconButton} hover:!text-rose-500`}
+                        onClick={() =>
+                          change((current) => removeColumn(current, table.id, column.name))
+                        }
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <button className={accentLink} onClick={addColumn}>
+        <Plus className="w-3.5 h-3.5" /> {editorTexts.addColumn}
+      </button>
+    </div>
+  );
+};
+
+export default ColumnsTab;

@@ -14,27 +14,28 @@ type PromptOpts = {
 
 const PromptToastCard: React.FC<{
   toastId: string;
+  visible: boolean;
   options: PromptOpts;
   onSettle: (value: string | null) => void;
-}> = ({ toastId, options, onSettle }) => {
+}> = ({ toastId, visible, options, onSettle }) => {
   const { dictionary } = useTranslation();
   const [inputValue, setInputValue] = useState('');
 
   const handleConfirm = (event?: React.FormEvent) => {
     event?.preventDefault();
     onSettle(inputValue);
-    toast.dismiss(toastId);
+    toast.remove(toastId);
   };
 
   const handleCancel = () => {
     onSettle(null);
-    toast.dismiss(toastId);
+    toast.remove(toastId);
   };
 
   return (
     <form
       onSubmit={handleConfirm}
-      className="pointer-events-auto w-full max-w-sm rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 shadow-2xl space-y-3"
+      className={`pointer-events-auto w-full max-w-sm rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 shadow-2xl space-y-3 transition-all duration-150 ease-out ${visible ? 'opacity-100 scale-100' : 'pointer-events-none opacity-0 scale-95'}`}
     >
       <div className="flex items-start gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
@@ -42,9 +43,7 @@ const PromptToastCard: React.FC<{
         </div>
         <div className="min-w-0 flex-1 space-y-1">
           {options.title && (
-            <h4 className="text-sm font-bold text-gray-900 dark:text-zinc-100">
-              {options.title}
-            </h4>
+            <h4 className="text-sm font-bold text-gray-900 dark:text-zinc-100">{options.title}</h4>
           )}
           <p className="text-xs text-gray-600 dark:text-zinc-400 leading-relaxed">
             {options.message}
@@ -99,9 +98,10 @@ export function usePromptToast() {
       toast.custom(
         (toastInstance) => (
           <PromptToastCard
-            toastId={toastInstance.id}
             options={options}
             onSettle={settle}
+            toastId={toastInstance.id}
+            visible={toastInstance.visible}
           />
         ),
         {
@@ -112,4 +112,3 @@ export function usePromptToast() {
       );
     });
 }
-

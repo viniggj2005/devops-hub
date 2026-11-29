@@ -16,16 +16,15 @@ import type {
   TableSaveResult,
   DropObjectInput,
   DatabaseOptions,
-  DatabaseDiagram,
   ServerDashboard,
   ObjectReference,
   CompletionTable,
   TalpadbConnection,
-  SavedDiagramLayout,
   CreateDatabaseInput,
   ConnectionTestResult,
   TalpadbConnectionInput,
 } from '../../../interfaces/TalpadbInterfaces';
+import type { DatabaseDiagram, SavedDiagramLayout } from '../../../interfaces/DiagramInterfaces';
 
 const completionCache = new Map<
   string,

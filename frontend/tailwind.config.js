@@ -1,6 +1,6 @@
 import colors from 'tailwindcss/colors';
 
-const themeableFamilies = ['gray', 'zinc', 'slate', 'blue', 'cyan', 'purple', 'emerald', 'amber'];
+const themeableFamilies = ['gray', 'zinc', 'slate', 'blue', 'cyan', 'amber', 'indigo', 'purple', 'emerald'];
 
 const hexToRgbChannels = (hex) => {
   const value = parseInt(hex.replace('#', ''), 16);

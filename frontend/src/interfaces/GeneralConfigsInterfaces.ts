@@ -4,9 +4,9 @@ export type ConfigType = 'user' | 'theme' | 'colors';
 
 export type ModuleThemePreference = 'light' | 'dark' | 'custom';
 
-export type AccentFamily = 'blue' | 'cyan' | 'purple' | 'amber' | 'emerald';
+export type AccentFamily = 'blue' | 'cyan' | 'amber' | 'indigo' | 'purple' | 'emerald';
 
-export type ConfigurableModule = 'vulpes' | 'octohub' | 'ferretshell' | 'docker-manager' | 'talpadb';
+export type ConfigurableModule = 'vulpes' | 'octohub' | 'talpadb' | 'ferretshell' | 'lynxmodeler' | 'docker-manager';
 
 export interface CustomThemeColors {
   text: string;

@@ -19,6 +19,8 @@ export const octohub: Dictionary['octohub'] = {
     description: 'Description',
     removeFromList: 'Remove from list',
     folderNotFound: 'Folder not found',
+    locateOnThisComputer: 'Locate on this computer…',
+    folderNotFoundHere: 'Not found on this computer · click to locate it',
     openInVsCode: 'Open in VS Code',
     showInExplorer: 'Show in Explorer',
     pathCopied: 'Path copied.',
@@ -463,6 +465,7 @@ export const octohub: Dictionary['octohub'] = {
   repository: {
     credentialsRequested: '{host} asked for a username and password (or SSH key).',
     opened: 'Repository {name} opened.',
+    located: '{name} located on this computer.',
     cloned: 'Repository {name} cloned.',
     cloneFailed: 'Error cloning',
     created: 'Repository {name} created.',

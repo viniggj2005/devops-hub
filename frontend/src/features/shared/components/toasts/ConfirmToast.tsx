@@ -14,8 +14,9 @@ type ConfirmOpts = {
 
 const ConfirmToastCard: React.FC<{
   toastId: string;
+  visible: boolean;
   options: ConfirmOpts;
-}> = ({ toastId, options }) => {
+}> = ({ toastId, visible, options }) => {
   const { dictionary } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
 
@@ -24,10 +25,10 @@ const ConfirmToastCard: React.FC<{
     setSubmitting(true);
     try {
       await options.onConfirm();
-      toast.dismiss(toastId);
+      toast.remove(toastId);
       toast.success(options.title);
     } catch (error) {
-      toast.dismiss(toastId);
+      toast.remove(toastId);
       toast.error(errorMessage(error));
     } finally {
       setSubmitting(false);
@@ -36,20 +37,20 @@ const ConfirmToastCard: React.FC<{
 
   const handleCancel = () => {
     if (submitting) return;
-    toast.dismiss(toastId);
+    toast.remove(toastId);
     options.onCancel?.();
   };
 
   return (
-    <div className="pointer-events-auto w-full max-w-sm rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 shadow-2xl">
+    <div
+      className={`pointer-events-auto w-full max-w-sm rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-zinc-900 p-4 shadow-2xl transition-all duration-150 ease-out ${visible ? 'opacity-100 scale-100' : 'pointer-events-none opacity-0 scale-95'}`}
+    >
       <div className="flex items-start gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20">
           <AlertTriangle className="h-4 w-4" />
         </div>
         <div className="min-w-0 flex-1 space-y-1">
-          <h4 className="text-sm font-bold text-gray-900 dark:text-zinc-100">
-            {options.title}
-          </h4>
+          <h4 className="text-sm font-bold text-gray-900 dark:text-zinc-100">{options.title}</h4>
           <p className="text-xs text-gray-600 dark:text-zinc-400 whitespace-pre-line leading-relaxed">
             {options.message}
           </p>
@@ -81,7 +82,13 @@ const ConfirmToastCard: React.FC<{
 
 const showConfirmToast = (options: ConfirmOpts) => {
   toast.custom(
-    (toastInstance) => <ConfirmToastCard toastId={toastInstance.id} options={options} />,
+    (toastInstance) => (
+      <ConfirmToastCard
+        options={options}
+        toastId={toastInstance.id}
+        visible={toastInstance.visible}
+      />
+    ),
     {
       id: options.id,
       duration: 20000,
@@ -93,4 +100,3 @@ const showConfirmToast = (options: ConfirmOpts) => {
 export function useConfirmToast() {
   return showConfirmToast;
 }
-

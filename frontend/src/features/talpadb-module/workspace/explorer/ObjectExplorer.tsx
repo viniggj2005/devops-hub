@@ -1,13 +1,13 @@
 import toast from 'react-hot-toast';
 import React, { useMemo, useState } from 'react';
-import ContextMenu from '../components/ContextMenu';
+import ContextMenu from '../../../shared/components/menus/AccentContextMenu';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { useTalpadbStore } from '../../TalpadbStore';
 import CreateDatabaseModal from './CreateDatabaseModal';
 import { useExplorerActions } from './useExplorerActions';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { serverNodeId, useExplorerStore } from './ExplorerStore';
-import type { ContextMenuItem } from '../components/ContextMenu';
+import type { ContextMenuItem } from '../../../shared/components/menus/AccentContextMenu';
 import { TalpadbServices } from '../../services/TalpadbServices';
 import DropObjectModal, { type DropTarget } from './DropObjectModal';
 import ConnectionFormModal from '../../home/components/ConnectionFormModal';

@@ -27,6 +27,7 @@ var detachableModules = map[string]bool{
 	"talpadb":     true,
 	"settings":    true,
 	"ferretshell": true,
+	"lynxmodeler": true,
 }
 
 type WindowHandlerStruct struct {

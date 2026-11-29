@@ -1,15 +1,19 @@
-import type { Dictionary } from '../Languages';
 import { app } from './enUS/app';
+import { docker } from './enUS/docker';
+import { vulpes } from './enUS/vulpes';
+import { lynxmodeler } from './enUS/lynxmodeler';
+import { octohub } from './enUS/octohub';
+import { diagram } from './enUS/diagram';
+import { talpadb } from './enUS/talpadb';
+import type { Dictionary } from '../Languages';
 import { preferences } from './enUS/preferences';
 import { ferretShell } from './enUS/ferretShell';
-import { octohub } from './enUS/octohub';
-import { talpadb } from './enUS/talpadb';
-import { vulpes } from './enUS/vulpes';
-import { docker } from './enUS/docker';
 
 export const enUS: Dictionary = {
   docker,
   vulpes,
+  lynxmodeler,
+  diagram,
   talpadb,
   octohub,
   ferretShell,
@@ -541,6 +545,21 @@ export const enUS: Dictionary = {
       sequenceScriptRequiresPg10: 'The sequences script requires PostgreSQL 10 or later',
       savedQueryVariablesTooLarge: 'The query variables are too large to be saved',
       transactionFailedRollbackFirst: 'The current transaction failed: run ROLLBACK before saving',
+    },
+    lynxmodeler: {
+      diffDialectMismatch: 'The models use different dialects ({from} and {to}); convert one of them before comparing',
+      fileTooLarge: 'File too large ({size} MB); the limit is 32 MB',
+      modelFileNotFound: 'File not found: {path}',
+      unsupportedDialect: 'Unsupported dialect: {dialect}',
+      invalidModelFile: 'The file is not a valid LynxModeler model',
+      invalidPgModelerFile: 'The file is not a valid pgModeler model (.dbm)',
+      newerModelVersion: 'The model was saved by a newer LynxModeler version (format {version})',
+      folderNotFound: 'Folder not found: {path}',
+      folderReferenceNotFound: 'Model folder not found',
+      emptyScript: 'There are no statements to run',
+      connectionsUnavailable: 'TalpaDB connections are not available',
+      connectionDialectMismatch: 'The model is {model}, but the chosen connection is {connection}',
+      reverseUnsupported: 'Reverse engineering is only available for PostgreSQL and Oracle (this connection is {engine})',
     },
   },
 };

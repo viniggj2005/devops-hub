@@ -1,0 +1,199 @@
+import toast from 'react-hot-toast';
+import { useLynxModelerStore } from '../../LynxModelerStore';
+import { useAuth } from '../../../../contexts/AuthContext';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from '../../../i18n/useTranslation';
+import { foreignKeyWindow, relationWindow, tableWindow } from '../../functions/EditorWindows';
+import { tableKey } from '../../../shared/diagram/functions/DiagramLayout';
+import { errorMessage } from '../../../shared/functions/ErrorMessage';
+import { LynxModelerServices } from '../../services/LynxModelerServices';
+import DiagramCanvas from '../../../shared/diagram/components/DiagramCanvas';
+import type { DiagramNode } from '../../../shared/diagram/functions/DiagramLayout';
+import type { ContextMenuItem } from '../../../shared/components/menus/AccentContextMenu';
+import type { LynxModel, ModelTable } from '../../../../interfaces/LynxModelerInterfaces';
+import type { DiagramPoint, DiagramRelation } from '../../../../interfaces/DiagramInterfaces';
+import {
+  tableKeyOf,
+  canvasPositions,
+  tablesToDiagram,
+  canvasLayoutToModel,
+  modelToCanvasLayout,
+} from '../../functions/ModelDiagram';
+
+const LAYOUT_DELAY_MS = 150;
+const NEW_TABLE_OFFSET = { x: 85, y: 20 };
+
+interface ModelDiagramViewProps {
+  model: LynxModel;
+  sessionId: number;
+  selectedTableId: string | null;
+  onCreateTable: (point: DiagramPoint) => void;
+  onSelectTable: (tableId: string | null) => void;
+  canvasMenuItems: (point: DiagramPoint) => ContextMenuItem[];
+  tableMenuItems: (table: ModelTable) => ContextMenuItem[];
+  relationMenuItems: (table: ModelTable, foreignKeyName: string) => ContextMenuItem[];
+}
+
+const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
+  model,
+  sessionId,
+  selectedTableId,
+  onSelectTable,
+  onCreateTable,
+  tableMenuItems,
+  canvasMenuItems,
+  relationMenuItems,
+}) => {
+  const { token } = useAuth();
+  const { dictionary, formatMessage } = useTranslation();
+  const workspaceTexts = dictionary.lynxmodeler.workspace;
+  const linking = useLynxModelerStore((state) => state.linking);
+  const { tables, layout } = model;
+  const [initialLayout] = useState(() => modelToCanvasLayout(model));
+  const diagram = useMemo(() => tablesToDiagram(tables), [tables]);
+  const placements = useMemo(
+    () => canvasPositions(tables, layout.positions),
+    [tables, layout.positions]
+  );
+  const tableByKey = useMemo(
+    () => new Map(tables.map((table) => [tableKeyOf(table), table])),
+    [tables]
+  );
+  const selectedTable = tables.find((table) => table.id === selectedTableId);
+  const linkSource = linking ? tables.find((table) => table.id === linking.sourceTableId) : null;
+  const linkHint =
+    linking && linkSource
+      ? formatMessage(workspaceTexts.linkHints[linking.kind], { table: linkSource.name })
+      : undefined;
+
+  const handleLinkTarget = useCallback(
+    (node: DiagramNode) => {
+      const {
+        linking: current,
+        cancelLinking,
+        openWindow,
+        selectTable,
+      } = useLynxModelerStore.getState();
+      const target = tableByKey.get(node.key);
+      cancelLinking();
+      if (!current || !target) return;
+      const relationContent =
+        current.kind === 'manyToMany'
+          ? relationWindow(current.sourceTableId, current.kind, target.id)
+          : relationWindow(target.id, current.kind, current.sourceTableId);
+      selectTable(target.id);
+      openWindow(relationContent);
+    },
+    [tableByKey]
+  );
+
+  const handleLinkCancel = useCallback(() => useLynxModelerStore.getState().cancelLinking(), []);
+
+  const handleEdgeDoubleClick = useCallback(
+    (relation: DiagramRelation) => {
+      const table = tableByKey.get(tableKey(relation.sourceSchema, relation.sourceTable));
+      if (table)
+        useLynxModelerStore.getState().openWindow(foreignKeyWindow(table.id, relation.name));
+    },
+    [tableByKey]
+  );
+
+  const handleLayoutChange = useCallback(
+    (canvasLayout: Parameters<typeof canvasLayoutToModel>[1]) => {
+      const { model: currentModel, updateLayout } = useLynxModelerStore.getState();
+      if (currentModel) updateLayout(canvasLayoutToModel(currentModel, canvasLayout));
+    },
+    []
+  );
+
+  const handleSelect = useCallback(
+    (key: string | null) => onSelectTable(key ? (tableByKey.get(key)?.id ?? null) : null),
+    [onSelectTable, tableByKey]
+  );
+
+  const handleOpen = useCallback(
+    (node: DiagramNode) => {
+      const table = tableByKey.get(node.key);
+      if (table) useLynxModelerStore.getState().openWindow(tableWindow(table.id));
+    },
+    [tableByKey]
+  );
+
+  const handleCreate = useCallback(
+    (point: DiagramPoint) =>
+      onCreateTable({
+        x: Math.round(point.x - NEW_TABLE_OFFSET.x),
+        y: Math.round(point.y - NEW_TABLE_OFFSET.y),
+      }),
+    [onCreateTable]
+  );
+
+  const nodeMenuItems = useCallback(
+    (node: DiagramNode) => {
+      const table = tableByKey.get(node.key);
+      return table ? tableMenuItems(table) : [];
+    },
+    [tableByKey, tableMenuItems]
+  );
+
+  const canvasMenu = useCallback(
+    (point: DiagramPoint) =>
+      canvasMenuItems({
+        x: Math.round(point.x - NEW_TABLE_OFFSET.x),
+        y: Math.round(point.y - NEW_TABLE_OFFSET.y),
+      }),
+    [canvasMenuItems]
+  );
+
+  const edgeMenuItems = useCallback(
+    (relation: DiagramRelation) => {
+      const table = tableByKey.get(tableKey(relation.sourceSchema, relation.sourceTable));
+      return table ? relationMenuItems(table, relation.name) : [];
+    },
+    [tableByKey, relationMenuItems]
+  );
+
+  const exportSvg = async (markup: string) => {
+    if (!token) return;
+    try {
+      const fileName = `${model.name.replace(/[\\/:*?"<>|]+/g, '_') || 'model'}.svg`;
+      const path = await LynxModelerServices.saveTextFile(token, fileName, markup);
+      if (path) toast.success(formatMessage(dictionary.diagram.exported, { path }));
+    } catch (exportError) {
+      toast.error(
+        formatMessage(dictionary.diagram.exportFailed, { error: errorMessage(exportError) })
+      );
+    }
+  };
+
+  return (
+    <DiagramCanvas
+      diagram={diagram}
+      refitOnChange={false}
+      placements={placements}
+      moduleName="lynxmodeler"
+      canvasMenuTitle={model.name}
+      helpText={workspaceTexts.help}
+      initialLayout={initialLayout}
+      layoutDelayMs={LAYOUT_DELAY_MS}
+      emptyText={workspaceTexts.emptyModel}
+      canvasId={`lynxmodeler-${sessionId}`}
+      selectedTableKey={selectedTable ? tableKeyOf(selectedTable) : null}
+      linkHint={linkHint}
+      linkSourceKey={linkSource ? tableKeyOf(linkSource) : null}
+      onLinkCancel={handleLinkCancel}
+      onLinkTarget={handleLinkTarget}
+      onEdgeDoubleClick={handleEdgeDoubleClick}
+      onOpenTable={handleOpen}
+      onExportSvg={exportSvg}
+      onSelectTable={handleSelect}
+      canvasMenuItems={canvasMenu}
+      edgeMenuItems={edgeMenuItems}
+      tableMenuItems={nodeMenuItems}
+      onCanvasDoubleClick={handleCreate}
+      onLayoutChange={handleLayoutChange}
+    />
+  );
+};
+
+export default ModelDiagramView;

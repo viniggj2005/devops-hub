@@ -140,6 +140,7 @@ func remoteRepositoryPath(remoteURL string) (string, string) {
 func (handlerStruct *RepositoryHandler) localRemoteRepositories(userID uint, githubID int64, hostname string) map[string]models.OctohubModel {
 	var repositories []models.OctohubModel
 	handlerStruct.DataBase.Where("user_id = ? AND github_id = ?", userID, githubID).Find(&repositories)
+	handlerStruct.resolveRepositories(repositories)
 
 	result := map[string]models.OctohubModel{}
 	for _, repository := range repositories {

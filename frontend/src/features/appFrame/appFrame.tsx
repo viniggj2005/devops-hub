@@ -7,6 +7,7 @@ import { isDetachedWindow } from "./WindowContext";
 import { useTabDetachDrag } from "./hooks/useTabDetachDrag";
 import { VulpesModuleIcon } from "../vulpes-module/moduleInfo";
 import { TalpadbModuleIcon } from "../talpadb-module/moduleInfo";
+import { LynxModelerModuleIcon } from "../lynxmodeler-module/moduleInfo";
 import { useTabTransferTarget } from "./hooks/useTabTransferTarget";
 import { WindowControls, useWindowMaximise } from "./WindowControls";
 import { clearTabDropPreviewApi, previewTabDropApi } from "./services/WindowService";
@@ -76,6 +77,7 @@ export function AppFrame() {
     if (type === 'ferretshell') return <Terminal className="w-4 h-4 text-purple-500" />;
     if (type === 'vulpes') return <VulpesModuleIcon className="w-4 h-4 text-amber-500" />;
     if (type === 'talpadb') return <TalpadbModuleIcon className="w-5 h-5 text-cyan-500" />;
+    if (type === 'lynxmodeler') return <LynxModelerModuleIcon className="w-4 h-4 text-indigo-500" />;
     if (type === 'octohub') return <img src="/gitoctocat.svg" className="w-4 h-4 brightness-0 dark:invert" />;
     return null;
   };

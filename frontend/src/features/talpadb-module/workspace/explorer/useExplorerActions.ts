@@ -4,7 +4,7 @@ import { useTalpadbStore } from '../../TalpadbStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { useAuth } from '../../../../contexts/AuthContext';
-import type { ContextMenuItem } from '../components/ContextMenu';
+import type { ContextMenuItem } from '../../../shared/components/menus/AccentContextMenu';
 import { TalpadbServices } from '../../services/TalpadbServices';
 import { copyToClipboard } from '../../../shared/functions/clipboard';
 import { engineInfo, engineOf } from '../../functions/DatabaseEngines';

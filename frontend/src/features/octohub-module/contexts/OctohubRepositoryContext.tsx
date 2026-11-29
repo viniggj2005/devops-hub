@@ -13,6 +13,7 @@ import {
     CloneRepository,
     ListRepositories,
     CreateRepository,
+    LocateRepository,
     RemoveRepository,
     SelectRepository,
     PublishRepository,
@@ -57,6 +58,7 @@ interface OctohubRepositoryContextValue {
     repository: octohubDtos.RepositoryDto | null;
     githubAccount: octohubDtos.GithubAccountDto | null;
     selectRepository: (repositoryId: number) => Promise<boolean>;
+    locateRepository: (repository: octohubDtos.RepositoryDto) => Promise<boolean>;
     openCredentials: (host?: string, retry?: () => void) => void;
     removeRepository: (repository: octohubDtos.RepositoryDto) => void;
     publishRepository: (input: PublishRepositoryInput) => Promise<boolean>;
@@ -151,6 +153,24 @@ export const OctohubRepositoryProvider: React.FC<OctohubRepositoryProviderProps>
             try {
                 setRepository(await SelectRepository(token, repositoryId));
                 setRepositories(await ListRepositories(token));
+                return true;
+            } catch (error) {
+                showError(error);
+                return false;
+            }
+        },
+        [token]
+    );
+
+    const locateRepository = useCallback(
+        async (target: octohubDtos.RepositoryDto) => {
+            if (!token) return false;
+            try {
+                const located = await LocateRepository(token, target.id);
+                if (!located) return false;
+                setRepository(located);
+                setRepositories(await ListRepositories(token));
+                toast.success(formatMessage(repositoryTexts().located, { name: located.name }));
                 return true;
             } catch (error) {
                 showError(error);
@@ -284,6 +304,7 @@ export const OctohubRepositoryProvider: React.FC<OctohubRepositoryProviderProps>
             publishModalOpen,
             createRepository,
             selectRepository,
+            locateRepository,
             removeRepository,
             closeCreateModal,
             openPublishModal,
@@ -317,6 +338,7 @@ export const OctohubRepositoryProvider: React.FC<OctohubRepositoryProviderProps>
             publishModalOpen,
             createRepository,
             selectRepository,
+            locateRepository,
             removeRepository,
             closeCreateModal,
             openPublishModal,

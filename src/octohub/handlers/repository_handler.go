@@ -17,6 +17,7 @@ import (
 	"docker-manager-go/src/appErrors"
 	auth "docker-manager-go/src/auth/functions"
 	"docker-manager-go/src/desktop"
+	machinePathsFunctions "docker-manager-go/src/machinePaths/functions"
 	"docker-manager-go/src/models"
 	"docker-manager-go/src/processes"
 	octohubDtos "docker-manager-go/src/octohub/dtos"
@@ -102,6 +103,7 @@ func (handlerStruct *RepositoryHandler) ListRepositories(ctx context.Context, to
 		Find(&repositories).Error; err != nil {
 		return nil, err
 	}
+	handlerStruct.resolveRepositories(repositories)
 	return octohubDtos.ToRepositoryDtoList(repositories, handlerStruct.gitHandler.repositoryPath(ctx)), nil
 }
 
@@ -118,7 +120,7 @@ func (handlerStruct *RepositoryHandler) GetCurrentRepository(ctx context.Context
 	currentPath := handlerStruct.gitHandler.repositoryPath(ctx)
 	var repository models.OctohubModel
 	if currentPath != "" {
-		err := handlerStruct.DataBase.Where("user_id = ? AND github_id = ? AND local_path = ?", userID, githubID, currentPath).Limit(1).Find(&repository).Error
+		repository, err = handlerStruct.findRepositoryByPath(userID, githubID, true, currentPath)
 		if err != nil {
 			return nil, err
 		}
@@ -130,6 +132,7 @@ func (handlerStruct *RepositoryHandler) GetCurrentRepository(ctx context.Context
 	if err := handlerStruct.DataBase.Where("user_id = ? AND github_id = ?", userID, githubID).Order("last_opened_at DESC").Limit(1).Find(&repository).Error; err != nil {
 		return nil, err
 	}
+	handlerStruct.resolveRepository(&repository)
 	if repository.ID != 0 {
 		return handlerStruct.open(ctx, &repository, account)
 	}
@@ -188,6 +191,7 @@ func (handlerStruct *RepositoryHandler) SelectRepository(ctx context.Context, to
 	if err := handlerStruct.DataBase.Where("id = ? AND user_id = ? AND github_id = ?", repositoryID, userID, githubID).First(&repository).Error; err != nil {
 		return nil, appErrors.New("octohub.repositoryNotFound", "repositório não encontrado")
 	}
+	handlerStruct.resolveRepository(&repository)
 	if _, err := os.Stat(repository.LocalPath); err != nil {
 		return nil, appErrors.New("octohub.folderMissing", "a pasta {folder} não existe mais").With("folder", repository.LocalPath)
 	}
@@ -204,7 +208,11 @@ func (handlerStruct *RepositoryHandler) RemoveRepository(token string, repositor
 	if err := handlerStruct.DataBase.Where("id = ? AND user_id = ?", repositoryID, userID).First(&repository).Error; err != nil {
 		return appErrors.New("octohub.repositoryNotFound", "repositório não encontrado")
 	}
+	handlerStruct.resolveRepository(&repository)
 	if err := handlerStruct.DataBase.Unscoped().Delete(&repository).Error; err != nil {
+		return err
+	}
+	if err := machinePathsFunctions.Forget(handlerStruct.DataBase, userID, repositoryPathKind, repository.ID); err != nil {
 		return err
 	}
 	handlerStruct.gitHandler.forgetRepository(repository.LocalPath)
@@ -263,6 +271,7 @@ func (handlerStruct *RepositoryHandler) ListRemoteRepositories(token string) ([]
 func (handlerStruct *RepositoryHandler) localGithubRepositories(userID uint, githubID int64) map[string]models.OctohubModel {
 	var repositories []models.OctohubModel
 	handlerStruct.DataBase.Where("user_id = ? AND github_id = ?", userID, githubID).Find(&repositories)
+	handlerStruct.resolveRepositories(repositories)
 
 	result := map[string]models.OctohubModel{}
 	for _, repository := range repositories {
@@ -287,6 +296,7 @@ func (handlerStruct *RepositoryHandler) GetCloneFolder(token string) (string, er
 	if err := handlerStruct.DataBase.Where("user_id = ?", userID).Order("last_opened_at DESC").Limit(1).Find(&repository).Error; err != nil {
 		return "", err
 	}
+	handlerStruct.resolveRepository(&repository)
 	candidates := []string{}
 	if repository.ID != 0 {
 		candidates = append(candidates, filepath.Dir(repository.LocalPath))
@@ -401,10 +411,20 @@ func (handlerStruct *RepositoryHandler) save(ctx context.Context, userID uint, a
 		githubID = account.GithubID
 	}
 
-	var repository models.OctohubModel
-	err := handlerStruct.DataBase.Where("user_id = ? AND local_path = ?", userID, path).Limit(1).Find(&repository).Error
+	repository, err := handlerStruct.findRepositoryByPath(userID, 0, false, path)
 	if err != nil {
 		return nil, err
+	}
+	if repository.ID == 0 {
+		repository, err = handlerStruct.relocatedRepository(userID, githubID, path)
+		if err != nil {
+			return nil, err
+		}
+		if repository.ID != 0 {
+			if err := handlerStruct.rememberRepositoryPath(&repository, path); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if repository.ID == 0 {
 		repository = models.OctohubModel{LocalPath: path, UserID: userID, GithubID: githubID, LastOpenedAt: time.Now()}
@@ -422,6 +442,11 @@ func (handlerStruct *RepositoryHandler) save(ctx context.Context, userID uint, a
 func (handlerStruct *RepositoryHandler) open(ctx context.Context, repository *models.OctohubModel, account *models.GithubAccountModel) (*octohubDtos.RepositoryDto, error) {
 	if err := handlerStruct.DataBase.Model(repository).Update("last_opened_at", time.Now()).Error; err != nil {
 		return nil, err
+	}
+	if origin := originURL(repository.LocalPath); origin != "" && origin != repository.OriginURL {
+		if err := handlerStruct.DataBase.Model(repository).Update("origin_url", origin).Error; err != nil {
+			return nil, err
+		}
 	}
 	auth := handlerStruct.repositoryAuth(repository.UserID, account, repository.GithubID, originURL(repository.LocalPath))
 	handlerStruct.gitHandler.setRepository(ctx, repository.LocalPath, auth)

@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"docker-manager-go/src/appErrors"
-	"docker-manager-go/src/models"
 	"docker-manager-go/src/processes"
 	octohubDtos "docker-manager-go/src/octohub/dtos"
 )
@@ -154,8 +153,8 @@ func (handlerStruct *RepositoryHandler) PublishRepository(ctx context.Context, t
 		return nil, appErrors.New("octohub.publishNeedsFirstCommit", "faça o primeiro commit antes de publicar o repositório")
 	}
 
-	var repository models.OctohubModel
-	if err := handlerStruct.DataBase.Where("user_id = ? AND github_id = ? AND local_path = ?", userID, githubID, repoPath).First(&repository).Error; err != nil {
+	repository, err := handlerStruct.findRepositoryByPath(userID, githubID, true, repoPath)
+	if err != nil || repository.ID == 0 {
 		return nil, appErrors.New("octohub.repositoryNotFound", "repositório não encontrado")
 	}
 

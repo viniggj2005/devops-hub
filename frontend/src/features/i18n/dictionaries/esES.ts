@@ -1,15 +1,19 @@
-import type { Dictionary } from '../Languages';
 import { app } from './esES/app';
+import { vulpes } from './esES/vulpes';
+import { lynxmodeler } from './esES/lynxmodeler';
+import { docker } from './esES/docker';
+import { octohub } from './esES/octohub';
+import { diagram } from './esES/diagram';
+import { talpadb } from './esES/talpadb';
+import type { Dictionary } from '../Languages';
 import { preferences } from './esES/preferences';
 import { ferretShell } from './esES/ferretShell';
-import { octohub } from './esES/octohub';
-import { talpadb } from './esES/talpadb';
-import { vulpes } from './esES/vulpes';
-import { docker } from './esES/docker';
 
 export const esES: Dictionary = {
   docker,
   vulpes,
+  lynxmodeler,
+  diagram,
   talpadb,
   octohub,
   ferretShell,
@@ -541,6 +545,21 @@ export const esES: Dictionary = {
       sequenceScriptRequiresPg10: 'El script de secuencias requiere PostgreSQL 10 o superior',
       savedQueryVariablesTooLarge: 'Las variables de la consulta son demasiado grandes para guardarse',
       transactionFailedRollbackFirst: 'La transacción actual falló: ejecuta ROLLBACK antes de guardar',
+    },
+    lynxmodeler: {
+      diffDialectMismatch: 'Los modelos usan dialectos diferentes ({from} y {to}); convierte uno de ellos antes de comparar',
+      fileTooLarge: 'Archivo demasiado grande ({size} MB); el límite es 32 MB',
+      modelFileNotFound: 'Archivo no encontrado: {path}',
+      unsupportedDialect: 'Dialecto no soportado: {dialect}',
+      invalidModelFile: 'El archivo no es un modelo válido de LynxModeler',
+      invalidPgModelerFile: 'El archivo no es un modelo válido de pgModeler (.dbm)',
+      newerModelVersion: 'El modelo fue guardado por una versión más nueva de LynxModeler (formato {version})',
+      folderNotFound: 'Carpeta no encontrada: {path}',
+      folderReferenceNotFound: 'Carpeta de modelos no encontrada',
+      emptyScript: 'No hay comandos para ejecutar',
+      connectionsUnavailable: 'Las conexiones de TalpaDB no están disponibles',
+      connectionDialectMismatch: 'El modelo es {model}, pero la conexión elegida es {connection}',
+      reverseUnsupported: 'La ingeniería inversa solo está disponible para PostgreSQL y Oracle (esta conexión es {engine})',
     },
   },
 };

@@ -17,6 +17,7 @@ import (
 	dockerHandlers "docker-manager-go/src/dockermanager/handlers"
 	ferretShellHandlers "docker-manager-go/src/ferretshell/handlers"
 	generalConfigsHandlers "docker-manager-go/src/generalConfigs/handlers"
+	lynxmodelerHandlers "docker-manager-go/src/lynxmodeler/handlers"
 	octohub "docker-manager-go/src/octohub/handlers"
 	talpadbHandlers "docker-manager-go/src/talpadb/handlers"
 	userHandlers "docker-manager-go/src/user/handlers"
@@ -58,6 +59,7 @@ func main() {
 	talpadbClient := talpadbHandlers.NewTalpadbClientHandler(talpadbHandler)
 	vulpesHandler := vulpesHandlers.NewVulpesHandler(database.DataBase, sessionManager)
 	vulpesClient := vulpesHandlers.NewVulpesClientHandler(vulpesHandler)
+	lynxmodelerHandler := lynxmodelerHandlers.NewLynxModelerHandler(database.DataBase, sessionManager, talpadbHandlers.NewConnectionResolver(talpadbHandler))
 	cloudSyncHandler := cloudSyncHandlers.NewCloudSyncHandler(database.DataBase, sessionManager, dataBasePath)
 
 	gitHandler := octohub.NewGitHandler(repositoryPath)
@@ -93,6 +95,7 @@ func main() {
 			application.NewService(talpadbHandler),
 			application.NewService(vulpesHandler),
 			application.NewService(localFileHandler),
+			application.NewService(lynxmodelerHandler),
 			application.NewService(repositoryHandler),
 			application.NewService(generalConfigsHandler),
 		},
