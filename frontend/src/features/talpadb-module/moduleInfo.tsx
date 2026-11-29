@@ -1,5 +1,5 @@
 import React from 'react';
-import { Database } from 'lucide-react';
+import talpadbIcon from '../../assets/images/talpadb.svg';
 
 export const TALPADB_MODULE = {
   id: 'talpadb',
@@ -9,6 +9,21 @@ export const TALPADB_MODULE = {
   textGradient: 'from-cyan-500 to-cyan-700',
 } as const;
 
+const iconMaskStyle: React.CSSProperties = {
+  maskSize: 'contain',
+  maskRepeat: 'no-repeat',
+  maskPosition: 'center',
+  WebkitMaskSize: 'contain',
+  WebkitMaskRepeat: 'no-repeat',
+  WebkitMaskPosition: 'center',
+  maskImage: `url(${talpadbIcon})`,
+  WebkitMaskImage: `url(${talpadbIcon})`,
+};
+
 export const TalpadbModuleIcon: React.FC<{ className?: string }> = ({ className }) => (
-  <Database className={className} strokeWidth={1.75} />
+  <span
+    aria-hidden="true"
+    style={iconMaskStyle}
+    className={`inline-block shrink-0 bg-current ${className ?? ''}`}
+  />
 );

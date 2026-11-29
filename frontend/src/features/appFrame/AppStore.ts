@@ -5,11 +5,12 @@ import { getToken } from '../../contexts/AuthContext';
 import { VULPES_MODULE } from '../vulpes-module/moduleInfo';
 import { TALPADB_MODULE } from '../talpadb-module/moduleInfo';
 import { errorMessage } from '../shared/functions/ErrorMessage';
+import { LYNXMODELER_MODULE } from '../lynxmodeler-module/moduleInfo';
 import { captureModuleHandoff, releaseModuleHandoff } from './ModuleHandoff';
 import { detachedModule, isDetachableModule, isDetachedWindow } from './WindowContext';
 import { ScreenPoint, detachModuleApi, dropModuleApi, moveModuleToMainWindowApi } from './services/WindowService';
 
-export type ModuleType = 'home' | 'docker' | 'ferretshell' | 'vulpes' | 'octohub' | 'settings' | 'talpadb';
+export type ModuleType = 'home' | 'docker' | 'vulpes' | 'octohub' | 'talpadb' | 'settings' | 'ferretshell' | 'lynxmodeler';
 
 export interface AppTab {
   id: string;
@@ -25,10 +26,10 @@ interface AppState {
   closeTab: (id: string) => void;
   canDragTab: (id: string) => boolean;
   setActiveTab: (id: string) => void;
-  openTab: (type: ModuleType, title?: string) => void;
   canOpenInNewWindow: (id: string) => boolean;
   canMoveToMainWindow: (id: string) => boolean;
   moveTabToMainWindow: (id: string) => Promise<void>;
+  openTab: (type: ModuleType, title?: string) => void;
   dropTab: (id: string, dropPoint: ScreenPoint) => Promise<void>;
   detachTab: (id: string, dropPoint?: ScreenPoint) => Promise<void>;
 }
@@ -39,6 +40,7 @@ const moduleTitles: Partial<Record<ModuleType, string>> = {
   ferretshell: 'FerretShell',
   vulpes: VULPES_MODULE.name,
   talpadb: TALPADB_MODULE.name,
+  lynxmodeler: LYNXMODELER_MODULE.name,
 };
 
 const homeTab: AppTab = { id: 'home', type: 'home', title: 'home' };

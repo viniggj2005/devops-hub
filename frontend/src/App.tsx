@@ -19,6 +19,7 @@ const DockerModuleWrapper = lazy(() => import('./features/docker-module/componen
 const OctohubModuleWrapper = lazy(() => import('./features/octohub-module/components/OctohubModuleWrapper'));
 const TalpadbModuleWrapper = lazy(() => import('./features/talpadb-module/components/TalpadbModuleWrapper'));
 const FerretShellModuleWrapper = lazy(() => import('./features/ferretShell-module/components/FerretShellModuleWrapper'));
+const LynxModelerModuleWrapper = lazy(() => import('./features/lynxmodeler-module/components/LynxModelerModuleWrapper'));
 
 const fullscreenSyncDelayMs = 150;
 
@@ -30,6 +31,7 @@ const tabComponents: Record<ModuleType, ComponentType> = {
   octohub: OctohubModuleWrapper,
   talpadb: TalpadbModuleWrapper,
   ferretshell: FerretShellModuleWrapper,
+  lynxmodeler: LynxModelerModuleWrapper,
 };
 
 interface ModuleTabPanelProps {

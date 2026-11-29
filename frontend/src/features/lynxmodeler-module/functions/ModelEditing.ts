@@ -1,0 +1,286 @@
+import type { DiagramPoint } from '../../../interfaces/DiagramInterfaces';
+import type {
+  LynxModel,
+  ModelTable,
+  ModelColumn,
+  LynxDialect,
+} from '../../../interfaces/LynxModelerInterfaces';
+
+const randomId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+
+let recordedIds: { ids: string[]; cursor: number } | null = null;
+
+export const generateId = () => {
+  if (!recordedIds) return randomId();
+  const { ids, cursor } = recordedIds;
+  if (cursor >= ids.length) ids.push(randomId());
+  recordedIds.cursor = cursor + 1;
+  return ids[cursor];
+};
+
+export const withRecordedIds = <Result>(ids: string[], run: () => Result): Result => {
+  const previous = recordedIds;
+  recordedIds = { ids, cursor: 0 };
+  try {
+    return run();
+  } finally {
+    recordedIds = previous;
+  }
+};
+
+export const defaultSchemaOf = (dialect: LynxDialect) => (dialect === 'postgres' ? 'public' : '');
+
+export const createEmptyModel = (name: string, dialect: LynxDialect): LynxModel => ({
+  name,
+  dialect,
+  version: 1,
+  types: [],
+  tables: [],
+  schemas: [],
+  sequences: [],
+  preserved: [],
+  format: 'lynxmodeler',
+  layout: { keysOnly: false, lineStyle: 'curved', edges: {}, anchors: {}, positions: {} },
+});
+
+export const uniqueName = (base: string, existing: string[]) => {
+  const taken = new Set(existing.map((name) => name.toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  let suffix = 2;
+  while (taken.has(`${base}_${suffix}`.toLowerCase())) suffix++;
+  return `${base}_${suffix}`;
+};
+
+export const constraintNames = (model: LynxModel) =>
+  model.tables.flatMap((table) => [
+    ...(table.primaryKey?.name ? [table.primaryKey.name] : []),
+    ...table.checks.map((check) => check.name),
+    ...table.indexes.map((index) => index.name),
+    ...table.uniques.map((unique) => unique.name),
+    ...table.foreignKeys.map((foreignKey) => foreignKey.name),
+  ]);
+
+const identifierColumn = (dialect: LynxDialect): ModelColumn => ({
+  id: generateId(),
+  name: 'id',
+  notNull: true,
+  identity: true,
+  dataType: dialect === 'postgres' ? 'bigint' : 'NUMBER',
+  length: dialect === 'postgres' ? null : 19,
+});
+
+export const createColumn = (table: ModelTable, dialect: LynxDialect): ModelColumn => ({
+  id: generateId(),
+  notNull: false,
+  identity: false,
+  name: uniqueName(
+    'column',
+    table.columns.map((column) => column.name)
+  ),
+  dataType: dialect === 'postgres' ? 'varchar' : 'VARCHAR2',
+  length: 255,
+});
+
+export const createTable = (model: LynxModel, schema?: string): ModelTable => {
+  const name = uniqueName(
+    'new_table',
+    model.tables.map((table) => table.name)
+  );
+  return {
+    name,
+    id: generateId(),
+    schema: schema ?? defaultSchemaOf(model.dialect),
+    checks: [],
+    uniques: [],
+    indexes: [],
+    foreignKeys: [],
+    columns: [identifierColumn(model.dialect)],
+    primaryKey: { name: `${name}_pk`, columns: ['id'] },
+  };
+};
+
+export const addTableAt = (
+  model: LynxModel,
+  point: DiagramPoint | null,
+  schema?: string
+): { model: LynxModel; table: ModelTable } => {
+  const table = createTable(model, schema);
+  const positions = point
+    ? { ...model.layout.positions, [table.id]: point }
+    : model.layout.positions;
+  return {
+    table,
+    model: { ...model, tables: [...model.tables, table], layout: { ...model.layout, positions } },
+  };
+};
+
+export const replaceTable = (model: LynxModel, table: ModelTable): LynxModel => ({
+  ...model,
+  tables: model.tables.map((candidate) => (candidate.id === table.id ? table : candidate)),
+});
+
+const renameInList = (names: string[], previousName: string, nextName: string) =>
+  names.map((name) => (name === previousName ? nextName : name));
+
+export const renameColumn = (
+  model: LynxModel,
+  tableId: string,
+  previousName: string,
+  nextName: string
+): LynxModel => ({
+  ...model,
+  tables: model.tables.map((table) => {
+    const foreignKeys = table.foreignKeys.map((foreignKey) => ({
+      ...foreignKey,
+      columns:
+        table.id === tableId
+          ? renameInList(foreignKey.columns, previousName, nextName)
+          : foreignKey.columns,
+      referencedColumns:
+        foreignKey.referencedTableId === tableId
+          ? renameInList(foreignKey.referencedColumns, previousName, nextName)
+          : foreignKey.referencedColumns,
+    }));
+    if (table.id !== tableId) return { ...table, foreignKeys };
+    return {
+      ...table,
+      foreignKeys,
+      columns: table.columns.map((column) =>
+        column.name === previousName ? { ...column, name: nextName } : column
+      ),
+      primaryKey: table.primaryKey && {
+        ...table.primaryKey,
+        columns: renameInList(table.primaryKey.columns, previousName, nextName),
+      },
+      uniques: table.uniques.map((unique) => ({
+        ...unique,
+        columns: renameInList(unique.columns, previousName, nextName),
+      })),
+      indexes: table.indexes.map((index) => ({
+        ...index,
+        columns: renameInList(index.columns, previousName, nextName),
+      })),
+    };
+  }),
+});
+
+const withoutName = (names: string[], removedName: string) =>
+  names.filter((name) => name !== removedName);
+
+export const removeColumn = (model: LynxModel, tableId: string, columnName: string): LynxModel => ({
+  ...model,
+  tables: model.tables.map((table) => {
+    const foreignKeys = table.foreignKeys.filter(
+      (foreignKey) =>
+        !(table.id === tableId && foreignKey.columns.includes(columnName)) &&
+        !(
+          foreignKey.referencedTableId === tableId &&
+          foreignKey.referencedColumns.includes(columnName)
+        )
+    );
+    if (table.id !== tableId) return { ...table, foreignKeys };
+    const primaryKeyColumns = table.primaryKey
+      ? withoutName(table.primaryKey.columns, columnName)
+      : [];
+    return {
+      ...table,
+      foreignKeys,
+      columns: table.columns.filter((column) => column.name !== columnName),
+      primaryKey:
+        table.primaryKey && primaryKeyColumns.length
+          ? { ...table.primaryKey, columns: primaryKeyColumns }
+          : null,
+      uniques: table.uniques
+        .map((unique) => ({ ...unique, columns: withoutName(unique.columns, columnName) }))
+        .filter((unique) => unique.columns.length > 0),
+      indexes: table.indexes
+        .map((index) => ({ ...index, columns: withoutName(index.columns, columnName) }))
+        .filter((index) => index.columns.length > 0),
+    };
+  }),
+});
+
+const edgeKeyBelongsTo = (edgeKey: string, tableId: string) => edgeKey.startsWith(`${tableId}:`);
+
+export const removeTable = (model: LynxModel, tableId: string): LynxModel => {
+  const { [tableId]: _removedPosition, ...positions } = model.layout.positions;
+  const keepEdges = <Value>(record: Record<string, Value>) =>
+    Object.fromEntries(
+      Object.entries(record).filter(([edgeKey]) => !edgeKeyBelongsTo(edgeKey, tableId))
+    );
+  return {
+    ...model,
+    tables: model.tables
+      .filter((table) => table.id !== tableId)
+      .map((table) => ({
+        ...table,
+        foreignKeys: table.foreignKeys.filter(
+          (foreignKey) => foreignKey.referencedTableId !== tableId
+        ),
+      })),
+    layout: {
+      ...model.layout,
+      positions,
+      edges: keepEdges(model.layout.edges),
+      anchors: keepEdges(model.layout.anchors),
+    },
+  };
+};
+
+export const duplicateTable = (
+  model: LynxModel,
+  tableId: string
+): { model: LynxModel; table: ModelTable } | null => {
+  const source = model.tables.find((table) => table.id === tableId);
+  if (!source) return null;
+  const name = uniqueName(
+    `${source.name}_copy`,
+    model.tables.map((table) => table.name)
+  );
+  const table: ModelTable = {
+    ...structuredClone(source),
+    name,
+    id: generateId(),
+    primaryKey: source.primaryKey
+      ? { name: `${name}_pk`, columns: [...source.primaryKey.columns] }
+      : null,
+    uniques: [],
+    indexes: [],
+    foreignKeys: [],
+  };
+  table.columns = table.columns.map((column) => ({ ...column, id: generateId() }));
+  const sourcePosition = model.layout.positions[source.id];
+  const positions = sourcePosition
+    ? {
+        ...model.layout.positions,
+        [table.id]: { x: sourcePosition.x + 40, y: sourcePosition.y + 40 },
+      }
+    : model.layout.positions;
+  return {
+    table,
+    model: { ...model, tables: [...model.tables, table], layout: { ...model.layout, positions } },
+  };
+};
+
+export const addColumn = (model: LynxModel, tableId: string): LynxModel => {
+  const table = model.tables.find((candidate) => candidate.id === tableId);
+  return table
+    ? replaceTable(model, {
+        ...table,
+        columns: [...table.columns, createColumn(table, model.dialect)],
+      })
+    : model;
+};
+
+export const removeForeignKey = (
+  model: LynxModel,
+  tableId: string,
+  foreignKeyName: string
+): LynxModel => {
+  const table = model.tables.find((candidate) => candidate.id === tableId);
+  if (!table) return model;
+  return replaceTable(model, {
+    ...table,
+    foreignKeys: table.foreignKeys.filter((foreignKey) => foreignKey.name !== foreignKeyName),
+  });
+};

@@ -47,8 +47,8 @@ func (handlerStruct *RepositoryHandler) refreshAuth(userID uint) {
 		return
 	}
 	handlerStruct.gitHandler.refreshAuth(func(path string) (gitAuth, bool) {
-		var repository models.OctohubModel
-		if err := handlerStruct.DataBase.Where("user_id = ? AND local_path = ?", userID, path).Limit(1).Find(&repository).Error; err != nil || repository.ID == 0 {
+		repository, err := handlerStruct.findRepositoryByPath(userID, 0, false, path)
+		if err != nil || repository.ID == 0 {
 			return gitAuth{}, false
 		}
 		return handlerStruct.repositoryAuth(userID, account, repository.GithubID, originURL(path)), true

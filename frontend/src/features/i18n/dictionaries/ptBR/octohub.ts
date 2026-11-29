@@ -17,6 +17,8 @@ export const octohub = {
     description: 'Descrição',
     removeFromList: 'Remover da lista',
     folderNotFound: 'Pasta não encontrada',
+    locateOnThisComputer: 'Localizar neste PC…',
+    folderNotFoundHere: 'Não encontrado neste PC · clique para localizar',
     openInVsCode: 'Abrir no VS Code',
     showInExplorer: 'Mostrar no Explorer',
     pathCopied: 'Caminho copiado.',
@@ -461,6 +463,7 @@ export const octohub = {
   repository: {
     credentialsRequested: '{host} pediu usuário e senha (ou chave SSH).',
     opened: 'Repositório {name} aberto.',
+    located: '{name} localizado neste PC.',
     cloned: 'Repositório {name} clonado.',
     cloneFailed: 'Erro ao clonar',
     created: 'Repositório {name} criado.',

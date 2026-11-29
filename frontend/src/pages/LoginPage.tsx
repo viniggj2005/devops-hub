@@ -6,7 +6,7 @@ import LoginForm from '../features/login/LoginForm';
 import CloudRestorePanel from '../features/login/CloudRestorePanel';
 import { AuthWindowBar } from '../features/appFrame/WindowControls';
 import { useTranslation } from '../features/i18n/useTranslation';
-import { activeAppModules } from '../features/shared/constants/AppModules';
+import { availableAppModules } from '../features/shared/constants/AppModules';
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -51,7 +51,7 @@ const LoginPage: React.FC = () => {
               </p>
 
               <div className="space-y-2.5">
-                {activeAppModules.map((moduleItem) => (
+                {availableAppModules.map((moduleItem) => (
                   <div
                     key={moduleItem.id}
                     className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.05]"

@@ -34,6 +34,7 @@ const RepositorySelector: React.FC = () => {
         openCreateModal,
         openCredentials,
         selectRepository,
+        locateRepository,
         removeRepository,
     } = useOctohubRepository();
 
@@ -76,8 +77,12 @@ const RepositorySelector: React.FC = () => {
             return;
         }
         const target = filtered[index];
-        if (!target?.exists) return;
+        if (!target) return;
         close();
+        if (!target.exists) {
+            locateRepository(target);
+            return;
+        }
         if (!target.isCurrent) selectRepository(target.id);
     };
 
@@ -169,7 +174,7 @@ const RepositorySelector: React.FC = () => {
                                 onMouseEnter={() => setActiveIndex(index)}
                                 onContextMenu={(event) => openMenu(event, item)}
                                 className={`group flex items-center gap-3 px-3 py-2 rounded-lg transition-colors ${
-                                    item.exists ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'
+                                    item.exists ? 'cursor-pointer' : 'cursor-pointer opacity-80'
                                 } ${index === activeIndex ? 'bg-zinc-100 dark:bg-white/5' : ''}`}
                             >
                                 {item.exists ? (
@@ -192,7 +197,7 @@ const RepositorySelector: React.FC = () => {
                                         {item.name}
                                     </div>
                                     <div className="text-[10px] text-zinc-500 truncate">
-                                        {item.exists ? item.path : dictionary.octohub.common.folderNotFound}
+                                        {item.exists ? item.path : dictionary.octohub.common.folderNotFoundHere}
                                     </div>
                                 </div>
                                 {item.isCurrent && (

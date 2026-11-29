@@ -4,7 +4,7 @@ import appIcon from '../assets/images/hub.svg';
 import { useNavigate } from 'react-router-dom';
 import { AuthWindowBar } from '../features/appFrame/WindowControls';
 import { useTranslation } from '../features/i18n/useTranslation';
-import { activeAppModules } from '../features/shared/constants/AppModules';
+import { availableAppModules } from '../features/shared/constants/AppModules';
 import CreateUserForm from '../features/users/components/forms/CreateUserForm';
 
 const CreateAccountPage: React.FC = () => {
@@ -50,7 +50,7 @@ const CreateAccountPage: React.FC = () => {
               </p>
 
               <div className="space-y-2.5">
-                {activeAppModules.map((moduleItem) => (
+                {availableAppModules.map((moduleItem) => (
                   <div
                     key={moduleItem.id}
                     className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.05]"

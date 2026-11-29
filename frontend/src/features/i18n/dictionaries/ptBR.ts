@@ -1,14 +1,18 @@
 import { app } from './ptBR/app';
+import { vulpes } from './ptBR/vulpes';
+import { lynxmodeler } from './ptBR/lynxmodeler';
+import { docker } from './ptBR/docker';
+import { octohub } from './ptBR/octohub';
+import { diagram } from './ptBR/diagram';
+import { talpadb } from './ptBR/talpadb';
 import { preferences } from './ptBR/preferences';
 import { ferretShell } from './ptBR/ferretShell';
-import { octohub } from './ptBR/octohub';
-import { talpadb } from './ptBR/talpadb';
-import { vulpes } from './ptBR/vulpes';
-import { docker } from './ptBR/docker';
 
 export const ptBR = {
   docker,
   vulpes,
+  lynxmodeler,
+  diagram,
   talpadb,
   octohub,
   ferretShell,
@@ -540,6 +544,21 @@ export const ptBR = {
       sequenceScriptRequiresPg10: 'Script de sequências requer PostgreSQL 10 ou superior',
       savedQueryVariablesTooLarge: 'As variáveis da query são grandes demais para serem salvas',
       transactionFailedRollbackFirst: 'A transação atual falhou: execute ROLLBACK antes de salvar',
+    },
+    lynxmodeler: {
+      diffDialectMismatch: 'Os modelos usam dialetos diferentes ({from} e {to}); converta um deles antes de comparar',
+      fileTooLarge: 'Arquivo muito grande ({size} MB); o limite é 32 MB',
+      modelFileNotFound: 'Arquivo não encontrado: {path}',
+      unsupportedDialect: 'Dialeto não suportado: {dialect}',
+      invalidModelFile: 'O arquivo não é um modelo do LynxModeler válido',
+      invalidPgModelerFile: 'O arquivo não é um modelo do pgModeler (.dbm) válido',
+      newerModelVersion: 'O modelo foi salvo por uma versão mais nova do LynxModeler (formato {version})',
+      folderNotFound: 'Pasta não encontrada: {path}',
+      folderReferenceNotFound: 'Pasta de modelos não encontrada',
+      emptyScript: 'Não há comandos para executar',
+      connectionsUnavailable: 'As conexões do TalpaDB não estão disponíveis',
+      connectionDialectMismatch: 'O modelo é {model}, mas a conexão escolhida é {connection}',
+      reverseUnsupported: 'A engenharia reversa está disponível apenas para PostgreSQL e Oracle (esta conexão é {engine})',
     },
   },
 };

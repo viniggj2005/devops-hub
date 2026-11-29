@@ -35,6 +35,7 @@ func setupOctohubIntegration(test *testing.T) (*OctohubHandler, *RepositoryHandl
 		&models.OctohubModel{},
 		&models.GithubAccountModel{},
 		&models.GitCredentialModel{},
+		&models.MachinePathModel{},
 	); err != nil {
 		test.Fatalf("unexpected error migrating models: %v", err)
 	}

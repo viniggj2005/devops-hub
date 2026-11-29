@@ -23,9 +23,9 @@ const EmptyWorkspace: React.FC = () => {
     <div className="absolute inset-0 overflow-auto flex items-center justify-center p-8">
       <div className="max-w-lg w-full text-center space-y-6">
         <div
-          className={`mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br ${TALPADB_MODULE.gradient} flex items-center justify-center shadow-lg shadow-cyan-500/20`}
+          className={`mx-auto w-20 h-20 rounded-2xl bg-gradient-to-br ${TALPADB_MODULE.gradient} flex items-center justify-center shadow-lg shadow-cyan-500/20`}
         >
-          <TalpadbModuleIcon className="w-8 h-8 text-white" />
+          <TalpadbModuleIcon className="w-12 h-12 text-white" />
         </div>
         <div className="space-y-2">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white">{workspaceTexts.emptyTitle}</h3>

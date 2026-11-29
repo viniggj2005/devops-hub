@@ -13,6 +13,7 @@ import {
     Check,
     Trash2,
     FolderSearch,
+    MapPinned,
     ClipboardCopy,
     GitCommitHorizontal,
 } from 'lucide-react';
@@ -30,7 +31,7 @@ export interface RepositoryMenuState {
 export function useRepositoryContextMenu(onBeforeAction?: () => void) {
     const navigate = useNavigate();
     const { dictionary } = useTranslation();
-    const { selectRepository, removeRepository } = useOctohubRepository();
+    const { selectRepository, locateRepository, removeRepository } = useOctohubRepository();
     const menuTexts = dictionary.octohub.repositoryMenu;
     const commonTexts = dictionary.octohub.common;
     const [menu, setMenu] = useState<RepositoryMenuState | null>(null);
@@ -61,7 +62,19 @@ export function useRepositoryContextMenu(onBeforeAction?: () => void) {
 
     const buildEntries = (targetRepository: octohubDtos.RepositoryDto): ContextMenuEntry[] => {
         const exists = targetRepository.exists;
+        const locateEntries: ContextMenuEntry[] = [
+            {
+                icon: MapPinned,
+                label: commonTexts.locateOnThisComputer,
+                onClick: () => {
+                    onBeforeAction?.();
+                    locateRepository(targetRepository);
+                },
+            },
+            'separator',
+        ];
         return [
+            ...(exists ? [] : locateEntries),
             {
                 disabled: !exists,
                 icon: GitCommitHorizontal,

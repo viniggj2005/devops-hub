@@ -64,6 +64,9 @@ func migrateDatabase(dataBase *gorm.DB) error {
 		&models.VulpesCollectionModel{},
 		&models.VulpesEnvironmentModel{},
 		&models.TalpadbDiagramLayoutModel{},
+		&models.LynxModelerRecentModel{},
+		&models.LynxModelerFolderModel{},
+		&models.MachinePathModel{},
 	); err != nil {
 		return fmt.Errorf("erro ao migrar modelos: %w", err)
 	}

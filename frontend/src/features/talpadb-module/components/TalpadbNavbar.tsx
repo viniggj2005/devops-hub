@@ -33,9 +33,9 @@ const TalpadbNavbar: React.FC = () => {
           className="flex items-center gap-3 cursor-pointer group flex-shrink-0"
         >
           <div
-            className={`p-2 bg-gradient-to-br ${TALPADB_MODULE.gradient} rounded-xl shadow-lg shadow-cyan-500/20 group-hover:scale-110 transition-transform`}
+            className={`p-2.5 bg-gradient-to-br ${TALPADB_MODULE.gradient} rounded-xl shadow-lg shadow-cyan-500/20 group-hover:scale-110 transition-transform`}
           >
-            <TalpadbModuleIcon className="w-6 h-6 text-white" />
+            <TalpadbModuleIcon className="w-8 h-8 text-white" />
           </div>
           <span
             className={`text-xl font-bold tracking-tight bg-gradient-to-r ${TALPADB_MODULE.textGradient} bg-clip-text text-transparent hidden sm:inline`}

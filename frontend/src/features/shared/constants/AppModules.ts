@@ -1,6 +1,7 @@
 import { ModuleType } from '../../appFrame/AppStore';
 import { VULPES_MODULE } from '../../vulpes-module/moduleInfo';
 import { TALPADB_MODULE } from '../../talpadb-module/moduleInfo';
+import { LYNXMODELER_MODULE } from '../../lynxmodeler-module/moduleInfo';
 import { AccentFamily, ConfigurableModule, CustomThemeColors } from '../../../interfaces/GeneralConfigsInterfaces';
 
 export type AppModuleStatus = 'active' | 'beta' | 'inactive';
@@ -71,9 +72,19 @@ export const appModules: AppModuleDefinition[] = [
     title: VULPES_MODULE.name,
     color: VULPES_MODULE.gradient,
   },
+  {
+    status: 'beta',
+    icon: '/lynx.png',
+    id: 'lynxmodeler',
+    accentFamily: 'indigo',
+    accentColor: '#6366f1',
+    configName: 'lynxmodeler',
+    title: LYNXMODELER_MODULE.name,
+    color: LYNXMODELER_MODULE.gradient,
+  },
 ];
 
-export const activeAppModules = appModules.filter(module => module.status === 'active');
+export const availableAppModules = appModules.filter(module => module.status !== 'inactive');
 
 export const moduleByConfigName = Object.fromEntries(
   appModules.map(module => [module.configName, module]),

@@ -61,6 +61,7 @@ export const app: Dictionary['app'] = {
     octohub: 'Git repositories, branches, commits and GitHub and GitLab integration.',
     talpadb: 'Connect to PostgreSQL, SQLite and Oracle databases, explore objects and run queries.',
     vulpes: 'Postman-style API client: collections, environments and HTTP, gRPC, WebSocket, Socket.IO and MQTT requests.',
+    lynxmodeler: 'Visual modeling for PostgreSQL and Oracle databases: ER diagram, pgModeler import and DDL generation.',
   },
   auth: {
     accountNotCreated: 'The account was not created.',
