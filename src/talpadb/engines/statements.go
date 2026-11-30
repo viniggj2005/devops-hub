@@ -291,10 +291,22 @@ func isTriggerBlock(tokens []token) bool {
 	return len(words) == 3 && (words[1] == "TEMP" || words[1] == "TEMPORARY") && words[2] == "TRIGGER"
 }
 
+func isRuleStatement(tokens []token) bool {
+	words := leadingWords(tokens, 4)
+	if len(words) < 2 || words[0] != "CREATE" {
+		return false
+	}
+	if words[1] == "RULE" {
+		return true
+	}
+	return len(words) == 4 && words[1] == "OR" && words[2] == "REPLACE" && words[3] == "RULE"
+}
+
 func splitStatements(script string, language dialect) []Statement {
 	statements := []Statement{}
 	current := []token{}
 	blockDepth := 0
+	parenDepth := 0
 	sawBlockBegin := false
 
 	flush := func() {
@@ -304,6 +316,7 @@ func splitStatements(script string, language dialect) []Statement {
 		statements = append(statements, buildStatement(script, current, language))
 		current = []token{}
 		blockDepth = 0
+		parenDepth = 0
 		sawBlockBegin = false
 	}
 
@@ -327,7 +340,20 @@ func splitStatements(script string, language dialect) []Statement {
 			}
 		}
 
+		if item.kind == tokenSymbol && isRuleStatement(current) {
+			switch {
+			case item.text == "(":
+				parenDepth++
+			case item.text == ")" && parenDepth > 0:
+				parenDepth--
+			}
+		}
+
 		if item.kind == tokenSymbol && item.text == ";" {
+			if parenDepth > 0 {
+				current = append(current, item)
+				continue
+			}
 			if inPlsql {
 				current = append(current, item)
 				continue

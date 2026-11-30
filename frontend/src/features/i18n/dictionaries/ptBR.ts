@@ -550,6 +550,7 @@ export const ptBR = {
       fileTooLarge: 'Arquivo muito grande ({size} MB); o limite é 32 MB',
       modelFileNotFound: 'Arquivo não encontrado: {path}',
       unsupportedDialect: 'Dialeto não suportado: {dialect}',
+      unknownExportFormat: 'Formato de exportação desconhecido: {format}',
       invalidModelFile: 'O arquivo não é um modelo do LynxModeler válido',
       invalidPgModelerFile: 'O arquivo não é um modelo do pgModeler (.dbm) válido',
       newerModelVersion: 'O modelo foi salvo por uma versão mais nova do LynxModeler (formato {version})',

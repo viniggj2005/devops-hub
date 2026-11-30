@@ -203,6 +203,29 @@ func (dialect *Dialect) FormatSizedType(dataType string, length *int, scale *int
 	return dialect.FormatType(lynxmodelerDtos.ColumnDto{DataType: dataType, Length: length, Scale: scale})
 }
 
+func isSerialType(dataType string) bool {
+	_, isSerial := serialBaseTypes[strings.ToLower(strings.TrimSpace(dataType))]
+	return isSerial
+}
+
+func storageColumn(column lynxmodelerDtos.ColumnDto) lynxmodelerDtos.ColumnDto {
+	if baseType, isSerial := serialBaseTypes[strings.ToLower(strings.TrimSpace(column.DataType))]; isSerial {
+		column.DataType = baseType
+	}
+	return column
+}
+
+func (dialect *Dialect) DefinitionType(column lynxmodelerDtos.ColumnDto) string {
+	if column.Identity || column.Dimensions > 0 {
+		return dialect.FormatType(storageColumn(column))
+	}
+	return dialect.FormatType(column)
+}
+
+func (dialect *Dialect) StorageType(column lynxmodelerDtos.ColumnDto) string {
+	return dialect.FormatType(storageColumn(column))
+}
+
 func (dialect *Dialect) FormatType(column lynxmodelerDtos.ColumnDto) string {
 	typeName := strings.TrimSpace(column.DataType)
 	arraySuffix := strings.Repeat("[]", column.Dimensions)

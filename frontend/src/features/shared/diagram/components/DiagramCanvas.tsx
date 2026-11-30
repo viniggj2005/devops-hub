@@ -1,16 +1,19 @@
 import toast from 'react-hot-toast';
+import DiagramNoteItem from './DiagramNoteItem';
 import DiagramTableNode from './DiagramTableNode';
+import DiagramRelationLabel from './DiagramRelationLabel';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { Themes, useTheme } from '../../../../hooks/use-theme';
 import { accentClasses } from '../../constants/AccentClasses';
 import { moduleByConfigName } from '../../constants/AppModules';
-import { buildDiagramPalette } from '../constants/DiagramPalette';
+import { buildDiagramPalette, noteColorOptions } from '../constants/DiagramPalette';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CardinalityGlyph, { GLYPH_HEIGHT, GLYPH_WIDTH } from './CardinalityGlyph';
 import { useGeneralConfigsStore } from '../../../settings/store/GeneralConfigsStore';
 import type { ConfigurableModule } from '../../../../interfaces/GeneralConfigsInterfaces';
 import AccentContextMenu, { type ContextMenuItem } from '../../components/menus/AccentContextMenu';
 import type {
+  DiagramNote,
   DatabaseDiagram,
   DiagramRelation,
   DiagramLineStyle,
@@ -18,15 +21,20 @@ import type {
   DiagramEdgeAnchors,
 } from '../../../../interfaces/DiagramInterfaces';
 import {
+  Tag,
   Plus,
   Minus,
   Slash,
   Wand2,
   Undo2,
+  Pencil,
   Eraser,
   Search,
   Spline,
+  Trash2,
+  Palette,
   KeyRound,
+  StickyNote,
   Download,
   Maximize,
   CirclePlus,
@@ -35,6 +43,7 @@ import {
 } from 'lucide-react';
 import {
   relationKey,
+  edgeMidpoint,
   edgeGeometry,
   EdgeGeometry,
   followWeights,
@@ -93,6 +102,24 @@ type DragState =
       startX: number;
       startY: number;
       moved: boolean;
+    }
+  | {
+      mode: 'note';
+      moved: boolean;
+      resize: boolean;
+      startX: number;
+      startY: number;
+      origin: DiagramNote;
+      current: DiagramNote;
+    }
+  | {
+      mode: 'label';
+      origin: Point;
+      current: Point;
+      moved: boolean;
+      startX: number;
+      startY: number;
+      edgeKey: string;
     };
 
 interface CanvasMenu {
@@ -135,6 +162,9 @@ export interface DiagramCanvasProps {
   canvasMenuItems?: (point: Point) => ContextMenuItem[];
   tableMenuItems?: (node: DiagramNode) => ContextMenuItem[];
   edgeMenuItems?: (relation: DiagramRelation) => ContextMenuItem[];
+  notes?: DiagramNote[];
+  onNotesChange?: (notes: DiagramNote[]) => void;
+  onRelationLabelChange?: (relation: DiagramRelation, label: Point | null) => void;
 }
 
 const lineStyleOptions: { style: DiagramLineStyle; icon: React.ElementType }[] = [
@@ -152,7 +182,20 @@ const DEFAULT_LAYOUT_DELAY_MS = 600;
 
 const RELATION_END_KINDS: RelationEndKind[] = ['one', 'zeroOrOne', 'zeroOrMany'];
 
+const NOTE_WIDTH = 200;
+const NOTE_HEIGHT = 90;
+const NOTE_MIN_WIDTH = 120;
+const NOTE_MIN_HEIGHT = 60;
+const NO_NOTES: DiagramNote[] = [];
+
 const clampScale = (scale: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+
+const createNoteId = () =>
+  `note-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+const isTypingTarget = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   diagram,
@@ -181,6 +224,9 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   canvasMenuItems,
   onEdgeDoubleClick,
   onCanvasDoubleClick,
+  notes = NO_NOTES,
+  onNotesChange,
+  onRelationLabelChange,
 }) => {
   const { dictionary, formatMessage } = useTranslation();
   const diagramTexts = dictionary.diagram;
@@ -212,6 +258,10 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     initialLayout?.lineStyle ?? 'curved'
   );
   const [viewport, setViewport] = useState<Viewport>({ x: 0, y: 0, scale: 1 });
+  const [noteDraft, setNoteDraft] = useState<DiagramNote | null>(null);
+  const [labelDraft, setLabelDraft] = useState<{ key: string; offset: Point } | null>(null);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [edgeWaypoints, setEdgeWaypoints] = useState<Record<string, Point[]>>(
     initialLayout?.edges ?? {}
   );
@@ -238,6 +288,12 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   edgeAnchorsRef.current = edgeAnchors;
   edgeWaypointsRef.current = edgeWaypoints;
   onLayoutChangeRef.current = onLayoutChange;
+  const notesRef = useRef(notes);
+  const onNotesChangeRef = useRef(onNotesChange);
+  const onRelationLabelChangeRef = useRef(onRelationLabelChange);
+  notesRef.current = notes;
+  onNotesChangeRef.current = onNotesChange;
+  onRelationLabelChangeRef.current = onRelationLabelChange;
   const linkingRef = useRef({ linkSourceKey, onLinkTarget, onLinkCancel });
   linkingRef.current = { linkSourceKey, onLinkTarget, onLinkCancel };
 
@@ -462,6 +518,19 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       items: [
         ...relationItems,
         ...(relationItems.length ? [{ separator: true }] : []),
+        ...(item && onRelationLabelChange
+          ? [
+              {
+                icon: Tag,
+                label: item.relation.label
+                  ? diagramTexts.relationLabel.hide
+                  : diagramTexts.relationLabel.show,
+                onClick: () =>
+                  onRelationLabelChange(item.relation, item.relation.label ? null : { x: 0, y: 0 }),
+              },
+              { separator: true },
+            ]
+          : []),
         {
           label: diagramTexts.addPoint,
           icon: CirclePlus,
@@ -543,12 +612,158 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       onLinkCancel?.();
       return;
     }
-    if (!canvasMenuItems) return;
+    if (!canvasMenuItems && !onNotesChange) return;
     event.preventDefault();
-    const items = canvasMenuItems(toDiagramPoint(event.clientX, event.clientY));
+    const point = toDiagramPoint(event.clientX, event.clientY);
+    const modelItems = canvasMenuItems?.(point) ?? [];
+    const noteItems: ContextMenuItem[] = onNotesChange
+      ? [{ icon: StickyNote, label: diagramTexts.notes.create, onClick: () => addNote(point) }]
+      : [];
+    const items = [
+      ...modelItems,
+      ...(modelItems.length && noteItems.length ? [{ separator: true }] : []),
+      ...noteItems,
+    ];
     if (items.length)
       setMenu({ x: event.clientX, y: event.clientY, title: canvasMenuTitle ?? '', items });
   };
+
+  const commitNotes = (nextNotes: DiagramNote[]) => onNotesChangeRef.current?.(nextNotes);
+
+  const replaceNote = (note: DiagramNote) =>
+    commitNotes(notesRef.current.map((candidate) => (candidate.id === note.id ? note : candidate)));
+
+  const removeNote = (noteId: string) => {
+    commitNotes(notesRef.current.filter((note) => note.id !== noteId));
+    setSelectedNoteId((current) => (current === noteId ? null : current));
+    setEditingNoteId((current) => (current === noteId ? null : current));
+  };
+
+  const addNote = (center: Point) => {
+    const note: DiagramNote = {
+      id: createNoteId(),
+      text: '',
+      color: 'yellow',
+      width: NOTE_WIDTH,
+      height: NOTE_HEIGHT,
+      x: Math.round(center.x - NOTE_WIDTH / 2),
+      y: Math.round(center.y - NOTE_HEIGHT / 2),
+    };
+    commitNotes([...notesRef.current, note]);
+    setSelectedNoteId(note.id);
+    setEditingNoteId(note.id);
+  };
+
+  const addNoteAtCenter = () => {
+    const bounds = containerRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+    addNote(toDiagramPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
+  };
+
+  const commitNoteText = (note: DiagramNote, text: string) => {
+    setEditingNoteId(null);
+    if (text !== note.text) replaceNote({ ...note, text });
+  };
+
+  const handleNoteDragStart = (event: React.MouseEvent, note: DiagramNote, resize: boolean) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    setSelectedNoteId(note.id);
+    setSelectedEdge(null);
+    selectTable(null);
+    startDragging({
+      mode: 'note',
+      resize,
+      moved: false,
+      origin: note,
+      current: note,
+      startX: event.clientX,
+      startY: event.clientY,
+    });
+  };
+
+  const openNoteMenu = (event: React.MouseEvent, note: DiagramNote) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedNoteId(note.id);
+    setMenu({
+      x: event.clientX,
+      y: event.clientY,
+      title: diagramTexts.notes.title,
+      items: [
+        { icon: Pencil, label: diagramTexts.notes.edit, onClick: () => setEditingNoteId(note.id) },
+        {
+          icon: Palette,
+          label: diagramTexts.notes.color,
+          items: noteColorOptions.map((color) => ({
+            label: diagramTexts.notes.colors[color],
+            disabled: note.color === color,
+            onClick: () => replaceNote({ ...note, color }),
+          })),
+        },
+        { separator: true },
+        {
+          icon: Trash2,
+          danger: true,
+          label: diagramTexts.notes.remove,
+          onClick: () => removeNote(note.id),
+        },
+      ],
+    });
+  };
+
+  const handleLabelMouseDown = (event: React.MouseEvent, edgeKey: string, offset: Point) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    setSelectedEdge(edgeKey);
+    setSelectedNoteId(null);
+    startDragging({
+      mode: 'label',
+      edgeKey,
+      moved: false,
+      origin: offset,
+      current: offset,
+      startX: event.clientX,
+      startY: event.clientY,
+    });
+  };
+
+  const openLabelMenu = (event: React.MouseEvent, relation: DiagramRelation) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu({
+      x: event.clientX,
+      y: event.clientY,
+      title: relation.name,
+      items: [
+        {
+          icon: Undo2,
+          label: diagramTexts.relationLabel.resetPosition,
+          disabled: !relation.label?.x && !relation.label?.y,
+          onClick: () => onRelationLabelChange?.(relation, { x: 0, y: 0 }),
+        },
+        { separator: true },
+        {
+          icon: Trash2,
+          danger: true,
+          label: diagramTexts.relationLabel.remove,
+          onClick: () => onRelationLabelChange?.(relation, null),
+        },
+      ],
+    });
+  };
+
+  useEffect(() => {
+    if (!selectedNoteId || editingNoteId) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Delete' || isTypingTarget(event.target)) return;
+      event.preventDefault();
+      onNotesChangeRef.current?.(notesRef.current.filter((note) => note.id !== selectedNoteId));
+      setSelectedNoteId(null);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [selectedNoteId, editingNoteId]);
 
   const toggleKeysOnly = () => {
     setKeysOnly((current) => !current);
@@ -556,21 +771,25 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   };
 
   const contentBounds = useCallback(() => {
-    const keys = Object.keys(nodes).filter((key) => positions[key]);
-    if (!keys.length) return null;
+    const boxes = [
+      ...Object.keys(nodes)
+        .filter((key) => positions[key])
+        .map((key) => ({ ...positions[key], width: nodes[key].width, height: nodes[key].height })),
+      ...notes,
+    ];
+    if (!boxes.length) return null;
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
-    for (const key of keys) {
-      const { x, y } = positions[key];
+    for (const { x, y, width, height } of boxes) {
       minX = Math.min(minX, x);
       minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x + nodes[key].width);
-      maxY = Math.max(maxY, y + nodes[key].height);
+      maxX = Math.max(maxX, x + width);
+      maxY = Math.max(maxY, y + height);
     }
     return { minX, minY, width: maxX - minX, height: maxY - minY };
-  }, [nodes, positions]);
+  }, [nodes, positions, notes]);
 
   const fitView = useCallback(() => {
     const container = containerRef.current;
@@ -677,6 +896,35 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
         );
         return;
       }
+      if (drag.mode === 'note') {
+        if (!drag.moved && !beyondThreshold) return;
+        drag.moved = true;
+        const { scale } = viewportRef.current;
+        drag.current = drag.resize
+          ? {
+              ...drag.origin,
+              width: Math.round(Math.max(NOTE_MIN_WIDTH, drag.origin.width + deltaX / scale)),
+              height: Math.round(Math.max(NOTE_MIN_HEIGHT, drag.origin.height + deltaY / scale)),
+            }
+          : {
+              ...drag.origin,
+              x: Math.round(drag.origin.x + deltaX / scale),
+              y: Math.round(drag.origin.y + deltaY / scale),
+            };
+        setNoteDraft(drag.current);
+        return;
+      }
+      if (drag.mode === 'label') {
+        if (!drag.moved && !beyondThreshold) return;
+        drag.moved = true;
+        const { scale } = viewportRef.current;
+        drag.current = {
+          x: Math.round(drag.origin.x + deltaX / scale),
+          y: Math.round(drag.origin.y + deltaY / scale),
+        };
+        setLabelDraft({ key: drag.edgeKey, offset: drag.current });
+        return;
+      }
       if (drag.mode === 'waypoint') {
         if (!drag.moved && !beyondThreshold) return;
         drag.moved = true;
@@ -717,7 +965,17 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     };
     const handleUp = () => {
       const drag = dragRef.current;
-      if (drag && drag.mode !== 'pan' && drag.moved) scheduleLayoutChangeRef.current();
+      if (drag?.mode === 'note' && drag.moved) {
+        const moved = drag.current;
+        onNotesChangeRef.current?.(
+          notesRef.current.map((note) => (note.id === moved.id ? moved : note))
+        );
+        setNoteDraft(null);
+      } else if (drag?.mode === 'label' && drag.moved) {
+        const relation = relationsByKeyRef.current[drag.edgeKey]?.relation;
+        if (relation) onRelationLabelChangeRef.current?.(relation, drag.current);
+        setLabelDraft(null);
+      } else if (drag && drag.mode !== 'pan' && drag.moved) scheduleLayoutChangeRef.current();
       setDraggingKey(null);
       dragRef.current = null;
       document.body.style.cursor = '';
@@ -725,7 +983,13 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       window.removeEventListener('mouseup', handleUp);
     };
     document.body.style.cursor =
-      state.mode === 'pan' ? 'grabbing' : state.mode === 'waypoint' ? 'crosshair' : 'move';
+      state.mode === 'pan'
+        ? 'grabbing'
+        : state.mode === 'waypoint'
+          ? 'crosshair'
+          : state.mode === 'note' && state.resize
+            ? 'nwse-resize'
+            : 'move';
     window.addEventListener('mousemove', handleMove);
     window.addEventListener('mouseup', handleUp);
   };
@@ -857,6 +1121,18 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   }, [relations, positions, edgeWaypoints, edgeAnchors, lineStyle]);
   geometryRef.current = geometries;
 
+  const labelMidpoints = useMemo(() => {
+    const midpoints: Record<string, Point> = {};
+    for (const { key, relation } of relations) {
+      if (relation.label && geometries[key]) midpoints[key] = edgeMidpoint(geometries[key]);
+    }
+    return midpoints;
+  }, [relations, geometries]);
+
+  const displayedNotes = noteDraft
+    ? notes.map((note) => (note.id === noteDraft.id ? noteDraft : note))
+    : notes;
+
   const highlighted = useMemo(() => {
     const focusKey = draggingKey;
     if (!focusKey) return null;
@@ -955,6 +1231,15 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
             </button>
           ))}
         </div>
+        {onNotesChange && (
+          <button
+            onClick={addNoteAtCenter}
+            title={diagramTexts.notes.addHint}
+            className={toolButton}
+          >
+            <StickyNote className="w-3.5 h-3.5" /> {diagramTexts.notes.add}
+          </button>
+        )}
         <button
           onClick={restoreAllEdges}
           disabled={!Object.keys(edgeWaypoints).length && !Object.keys(edgeAnchors).length}
@@ -1015,6 +1300,7 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
             }
             selectTable(null);
             setSelectedEdge(null);
+            setSelectedNoteId(null);
             startDragging({
               mode: 'pan',
               startX: event.clientX,
@@ -1133,6 +1419,52 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                 />
               ) : null
             )}
+
+            {relations.map(({ key, relation, source, target }) => {
+              const midpoint = labelMidpoints[key];
+              if (!relation.label || !midpoint) return null;
+              const offset = labelDraft?.key === key ? labelDraft.offset : relation.label;
+              const related = Boolean(
+                highlighted &&
+                  (source.key === highlighted.focusKey || target.key === highlighted.focusKey)
+              );
+              return (
+                <DiagramRelationLabel
+                  key={`label:${key}`}
+                  text={relation.name}
+                  accent={palette.accent}
+                  hint={diagramTexts.relationLabel.hint}
+                  active={selectedEdge === key || related}
+                  dimmed={Boolean(highlighted && !related)}
+                  position={{ x: midpoint.x + offset.x, y: midpoint.y + offset.y }}
+                  onDoubleClick={() => onEdgeDoubleClick?.(relation)}
+                  onContextMenu={(event) => openLabelMenu(event, relation)}
+                  onMouseDown={(event) => handleLabelMouseDown(event, key, offset)}
+                />
+              );
+            })}
+
+            {displayedNotes.map((note) => (
+              <DiagramNoteItem
+                key={note.id}
+                note={note}
+                scale={viewport.scale}
+                accent={palette.accent}
+                hint={diagramTexts.notes.hint}
+                editing={editingNoteId === note.id}
+                selected={selectedNoteId === note.id}
+                resizeHint={diagramTexts.notes.resizeHint}
+                placeholder={diagramTexts.notes.placeholder}
+                onCommit={commitNoteText}
+                onContextMenu={openNoteMenu}
+                onDragStart={handleNoteDragStart}
+                onCancelEdit={() => setEditingNoteId(null)}
+                onOpen={(openedNote) => {
+                  setSelectedNoteId(openedNote.id);
+                  setEditingNoteId(openedNote.id);
+                }}
+              />
+            ))}
 
             {linkSourceKey &&
               linkPreview &&

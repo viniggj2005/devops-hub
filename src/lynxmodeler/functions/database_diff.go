@@ -269,6 +269,40 @@ func (aligner *databaseAligner) alignConstraints(database *lynxmodelerDtos.Table
 	database.Indexes = indexes
 }
 
+func (aligner *databaseAligner) alignTriggers(database *lynxmodelerDtos.TableDto, model *lynxmodelerDtos.TableDto) {
+	modelTriggers := triggersByName(model.Triggers)
+	triggers := make([]lynxmodelerDtos.TriggerDto, 0, len(database.Triggers))
+	for _, trigger := range database.Triggers {
+		candidate, matched := modelTriggers[strings.ToLower(trigger.Name)]
+		if matched && !triggerChanged(nil, trigger, candidate) {
+			comment := trigger.Comment
+			trigger = candidate
+			trigger.Comment = comment
+		}
+		if matched || !aligner.keepOnly {
+			triggers = append(triggers, trigger)
+		}
+	}
+	database.Triggers = triggers
+}
+
+func (aligner *databaseAligner) alignRules(database *lynxmodelerDtos.TableDto, model *lynxmodelerDtos.TableDto) {
+	modelRules := rulesByName(model.Rules)
+	rules := make([]lynxmodelerDtos.RuleDto, 0, len(database.Rules))
+	for _, rule := range database.Rules {
+		candidate, matched := modelRules[strings.ToLower(rule.Name)]
+		if matched && !ruleChanged(rule, candidate) {
+			comment := rule.Comment
+			rule = candidate
+			rule.Comment = comment
+		}
+		if matched || !aligner.keepOnly {
+			rules = append(rules, rule)
+		}
+	}
+	database.Rules = rules
+}
+
 func equivalentIndexMethod(first string, second string) bool {
 	normalize := func(method string) string {
 		normalized := strings.ToUpper(strings.TrimSpace(method))
@@ -408,6 +442,8 @@ func AlignDatabaseModel(database lynxmodelerDtos.ModelDto, current lynxmodelerDt
 		}
 		aligner.alignColumns(table, match)
 		aligner.alignConstraints(table, match, tableIDs)
+		aligner.alignTriggers(table, match)
+		aligner.alignRules(table, match)
 	}
 	aligned.Tables = tables
 	aligned.Types = aligner.alignTypes(aligned.Types, current.Types)

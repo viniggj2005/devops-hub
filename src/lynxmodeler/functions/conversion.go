@@ -322,6 +322,14 @@ func ConvertModel(model lynxmodelerDtos.ModelDto, targetDialect string) (lynxmod
 				index.Method = ""
 			}
 		}
+		for _, trigger := range table.Triggers {
+			report("triggerRemoved", table.Name, "", map[string]string{"name": trigger.Name})
+		}
+		for _, rule := range table.Rules {
+			report("ruleRemoved", table.Name, "", map[string]string{"name": rule.Name})
+		}
+		table.Rules = []lynxmodelerDtos.RuleDto{}
+		table.Triggers = []lynxmodelerDtos.TriggerDto{}
 	}
 	for sequenceIndex := range converted.Sequences {
 		sequence := &converted.Sequences[sequenceIndex]

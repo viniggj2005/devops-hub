@@ -291,3 +291,37 @@ export function snapToNeighbors(point: Point, neighbors: Point[], scale: number)
   }
   return { x, y };
 }
+
+let measurePath: SVGPathElement | null = null;
+
+const polylineMidpoint = (points: Point[]): Point => {
+  const lengths = points
+    .slice(1)
+    .map((point, index) => Math.hypot(point.x - points[index].x, point.y - points[index].y));
+  let remaining = lengths.reduce((total, length) => total + length, 0) / 2;
+  for (let segment = 0; segment < lengths.length; segment++) {
+    if (remaining <= lengths[segment] && lengths[segment] > 0) {
+      const ratio = remaining / lengths[segment];
+      const start = points[segment];
+      const end = points[segment + 1];
+      return { x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio };
+    }
+    remaining -= lengths[segment];
+  }
+  return points[0] ?? { x: 0, y: 0 };
+};
+
+export function edgeMidpoint(geometry: EdgeGeometry): Point {
+  measurePath ??= document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  measurePath.setAttribute('d', geometry.path);
+  try {
+    const length = measurePath.getTotalLength();
+    if (length > 0) {
+      const point = measurePath.getPointAtLength(length / 2);
+      return { x: point.x, y: point.y };
+    }
+  } catch {
+    return polylineMidpoint(geometry.controlPoints);
+  }
+  return polylineMidpoint(geometry.controlPoints);
+}

@@ -222,6 +222,16 @@ func (validator *validator) checkObjectNames(model lynxmodelerDtos.ModelDto) {
 			validator.checkIdentifier(index.Name, table.Name, "")
 			register(indexScope, index.Name, table.Name)
 		}
+		triggerScope := "trigger:" + table.Schema
+		if validator.dialect == postgresDialect {
+			triggerScope = "trigger:" + table.Schema + "." + table.Name
+		}
+		for _, trigger := range table.Triggers {
+			register(triggerScope, trigger.Name, table.Name)
+		}
+		for _, rule := range table.Rules {
+			register("rule:"+table.Schema+"."+table.Name, rule.Name, table.Name)
+		}
 	}
 }
 
@@ -339,6 +349,7 @@ func ValidateModel(model lynxmodelerDtos.ModelDto) ([]lynxmodelerDtos.IssueDto, 
 		for _, foreignKey := range table.ForeignKeys {
 			validator.checkForeignKey(table, foreignKey, tables)
 		}
+		validator.checkTriggersAndRules(table)
 	}
 	validator.checkTypes(model, seenTables)
 	validator.checkObjectNames(model)

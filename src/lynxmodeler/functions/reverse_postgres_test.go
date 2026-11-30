@@ -36,6 +36,11 @@ CREATE TABLE lynx_reverse_test.orders (
   CONSTRAINT orders_customer_fk FOREIGN KEY (customer_id) REFERENCES lynx_reverse_test.customer (id) ON DELETE CASCADE
 );
 CREATE INDEX orders_customer_idx ON lynx_reverse_test.orders (customer_id);
+CREATE FUNCTION lynx_reverse_test.touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;
+CREATE TRIGGER orders_touch BEFORE INSERT OR UPDATE OF status ON lynx_reverse_test.orders
+  FOR EACH ROW WHEN (NEW.status IS NOT NULL) EXECUTE FUNCTION lynx_reverse_test.touch('x');
+COMMENT ON TRIGGER orders_touch ON lynx_reverse_test.orders IS 'Touch';
+CREATE RULE customer_keep AS ON DELETE TO lynx_reverse_test.customer DO INSTEAD NOTHING;
 `
 
 func TestReversePostgresRoundTrip(test *testing.T) {
@@ -65,6 +70,20 @@ func TestReversePostgresRoundTrip(test *testing.T) {
 	}
 	if len(reversed.Tables) != 2 || len(reversed.Types) != 2 {
 		test.Fatalf("expected 2 tables and 2 types, got %d and %d", len(reversed.Tables), len(reversed.Types))
+	}
+	triggerCount, ruleCount := 0, 0
+	for _, table := range reversed.Tables {
+		triggerCount += len(table.Triggers)
+		ruleCount += len(table.Rules)
+		for _, trigger := range table.Triggers {
+			if trigger.Function != "lynx_reverse_test.touch" || !sameStrings(trigger.Columns, []string{"status"}) ||
+				!sameStrings(trigger.Arguments, []string{"x"}) || trigger.Comment != "Touch" {
+				test.Errorf("unexpected reversed trigger: %+v", trigger)
+			}
+		}
+	}
+	if triggerCount != 1 || ruleCount != 1 {
+		test.Fatalf("expected 1 trigger and 1 rule, got %d and %d", triggerCount, ruleCount)
 	}
 
 	model := cloneModel(reversed)

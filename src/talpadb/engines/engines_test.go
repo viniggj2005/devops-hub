@@ -270,3 +270,26 @@ func TestConnectionStrings(test *testing.T) {
 		test.Fatalf("expected error for sqlite directory")
 	}
 }
+
+func TestPostgresSplitKeepsRuleCommandsTogether(test *testing.T) {
+	engine := &PostgresEngine{}
+	script := `CREATE RULE orders_log AS
+  ON INSERT TO sales.orders
+  DO ALSO (
+    INSERT INTO sales.audit (note) VALUES ('a;b');
+    UPDATE sales.counter SET total = total + 1
+  );
+CREATE OR REPLACE RULE orders_block AS ON DELETE TO sales.orders DO INSTEAD NOTHING;
+SELECT (1);`
+
+	statements := engine.SplitStatements(script)
+	if len(statements) != 3 {
+		test.Fatalf("expected 3 statements, got %d: %+v", len(statements), statements)
+	}
+	if !strings.HasSuffix(statements[0].Text, ")") || !strings.Contains(statements[0].Text, "UPDATE sales.counter") {
+		test.Fatalf("rule commands were split: %q", statements[0].Text)
+	}
+	if !strings.HasSuffix(statements[1].Text, "NOTHING") || statements[2].Text != "SELECT (1)" {
+		test.Fatalf("unexpected statements after the rule: %+v", statements[1:])
+	}
+}

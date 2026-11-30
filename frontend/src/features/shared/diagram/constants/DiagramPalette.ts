@@ -1,6 +1,23 @@
 import type { DiagramBadge } from '../functions/DiagramLayout';
+import type { DiagramNoteColor } from '../../../../interfaces/DiagramInterfaces';
 import { customThemeShades } from '../../../settings/functions/CustomThemePalette';
 import type { AccentFamily, CustomThemeColors } from '../../../../interfaces/GeneralConfigsInterfaces';
+
+export interface NoteColors {
+  fill: string;
+  text: string;
+  border: string;
+}
+
+export const noteColorOptions: DiagramNoteColor[] = ['yellow', 'blue', 'green', 'pink', 'gray'];
+
+export const noteColors: Record<DiagramNoteColor, NoteColors> = {
+  gray: { fill: '#f4f4f5', text: '#18181b', border: '#a1a1aa' },
+  blue: { fill: '#dbeafe', text: '#172554', border: '#60a5fa' },
+  pink: { fill: '#fce7f3', text: '#500724', border: '#f472b6' },
+  green: { fill: '#dcfce7', text: '#052e16', border: '#4ade80' },
+  yellow: { fill: '#fef9c3', text: '#422006', border: '#eab308' },
+};
 
 export interface BadgeColors {
   fill: string;

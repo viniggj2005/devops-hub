@@ -1,7 +1,9 @@
+import RulesTab from '../editor/RulesTab';
 import ColumnsTab from '../editor/ColumnsTab';
 import IndexesTab from '../editor/IndexesTab';
 import { Save, Table2, Trash2 } from 'lucide-react';
 import type { WindowProps } from './WindowTypes';
+import TriggersTab from '../editor/TriggersTab';
 import RelationsTab from '../editor/RelationsTab';
 import React, { useCallback, useEffect } from 'react';
 import ConstraintsTab from '../editor/ConstraintsTab';
@@ -14,7 +16,7 @@ import { useWindowDraft } from '../../hooks/useWindowDraft';
 import type { TabProps, TableChange } from '../editor/EditorTypes';
 import { tableWindow } from '../../functions/EditorWindows';
 import FloatingWindow from '../../../shared/components/windows/FloatingWindow';
-import type { TableWindowTab } from '../../../../interfaces/LynxModelerInterfaces';
+import type { LynxDialect, TableWindowTab } from '../../../../interfaces/LynxModelerInterfaces';
 import {
   tabButton,
   fieldLabel,
@@ -24,11 +26,16 @@ import {
   secondaryButton,
 } from '../../components/FormStyles';
 
-const tabs: TableWindowTab[] = ['columns', 'relations', 'constraints', 'indexes'];
+const tabsByDialect: Record<LynxDialect, TableWindowTab[]> = {
+  oracle: ['columns', 'relations', 'constraints', 'indexes', 'triggers'],
+  postgres: ['columns', 'relations', 'constraints', 'indexes', 'triggers', 'rules'],
+};
 
 const tabContent: Record<TableWindowTab, React.FC<TabProps>> = {
+  rules: RulesTab,
   columns: ColumnsTab,
   indexes: IndexesTab,
+  triggers: TriggersTab,
   relations: RelationsTab,
   constraints: ConstraintsTab,
 };
@@ -74,8 +81,11 @@ const TableWindow: React.FC<WindowProps<'table'>> = ({ editorWindow, initialRect
 
   if (!model || !table) return null;
 
-  const ActiveTab = tabContent[tab];
+  const tabs = tabsByDialect[model.dialect];
+  const ActiveTab = tabContent[tabs.includes(tab) ? tab : 'columns'];
   const tabCounts: Record<TableWindowTab, number> = {
+    rules: table.rules.length,
+    triggers: table.triggers.length,
     columns: table.columns.length,
     indexes: table.indexes.length,
     relations: table.foreignKeys.length,

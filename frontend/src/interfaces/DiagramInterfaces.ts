@@ -17,6 +17,7 @@ export interface DiagramTable {
 
 export interface DiagramRelation {
   name: string;
+  label?: DiagramPoint | null;
   sourceTable: string;
   targetTable: string;
   sourceSchema: string;
@@ -26,6 +27,18 @@ export interface DiagramRelation {
 }
 
 export type DiagramLineStyle = 'curved' | 'straight' | 'orthogonal';
+
+export type DiagramNoteColor = 'gray' | 'blue' | 'pink' | 'green' | 'yellow';
+
+export interface DiagramNote {
+  x: number;
+  y: number;
+  id: string;
+  text: string;
+  width: number;
+  height: number;
+  color: DiagramNoteColor;
+}
 
 export interface DiagramPoint {
   x: number;

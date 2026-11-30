@@ -1,4 +1,4 @@
-import { tableKey } from '../../shared/diagram/functions/DiagramLayout';
+import { tableKey, sanitizeAnchors } from '../../shared/diagram/functions/DiagramLayout';
 import type {
   LynxModel,
   ModelTable,
@@ -37,6 +37,27 @@ export const formatColumnType = (
 export const relationNameOf = (table: ModelTable, foreignKeyIndex: number) =>
   table.foreignKeys[foreignKeyIndex].name || `fk_${foreignKeyIndex + 1}`;
 
+export const setRelationLabel = (
+  model: LynxModel,
+  tableId: string,
+  relationName: string,
+  label: DiagramPoint | null
+): LynxModel => ({
+  ...model,
+  tables: model.tables.map((table) =>
+    table.id === tableId
+      ? {
+          ...table,
+          foreignKeys: table.foreignKeys.map((foreignKey, foreignKeyIndex) =>
+            relationNameOf(table, foreignKeyIndex) === relationName
+              ? { ...foreignKey, label }
+              : foreignKey
+          ),
+        }
+      : table
+  ),
+});
+
 const uniqueColumnsOf = (table: ModelTable) => {
   const singleColumns = [
     ...table.uniques.map((unique) => unique.columns),
@@ -62,6 +83,7 @@ export function tablesToDiagram(modelTables: ModelTable[]): DatabaseDiagram {
       if (!referenced) return;
       relations.push({
         name: relationNameOf(table, foreignKeyIndex),
+        label: foreignKey.label ?? null,
         sourceTable: table.name,
         sourceSchema: table.schema,
         targetTable: referenced.name,
@@ -138,7 +160,7 @@ export function modelToCanvasLayout(model: LynxModel): SavedDiagramLayout {
     lineStyle: model.layout.lineStyle,
     positions: remapKeys(model.layout.positions, maps.tableKeyById),
     edges: remapKeys(model.layout.edges, maps.edgeKeyById),
-    anchors: remapKeys(model.layout.anchors, maps.edgeKeyById),
+    anchors: remapKeys(sanitizeAnchors(model.layout.anchors), maps.edgeKeyById),
   };
 }
 

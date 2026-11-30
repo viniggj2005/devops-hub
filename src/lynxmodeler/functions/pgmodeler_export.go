@@ -379,18 +379,22 @@ func (writer *pgModelerWriter) writeRelationships() {
 			element := "<relationship" + attribute("name", writer.relationshipName(table, referenced)) + attribute("type", "relfk") + attribute("layers", "0") +
 				attribute("src-table", writer.qualifiedTable(table)) + attribute("dst-table", writer.qualifiedTable(referenced)) +
 				attribute("reference-fk", foreignKey.Name) + attribute("src-required", "false") + attribute("dst-required", strconv.FormatBool(required))
-			points := writer.model.Layout.Edges[table.ID+":"+foreignKey.Name]
-			if len(points) == 0 {
+			points := writer.model.Layout.Edges[edgeKey(table.ID, foreignKey.Name)]
+			movedLabel := foreignKey.Label != nil && (foreignKey.Label.X != 0 || foreignKey.Label.Y != 0)
+			if len(points) == 0 && !movedLabel {
 				writer.line(0, element+"/>")
 				writer.line(0, "")
 				continue
 			}
 			writer.line(0, element+">")
-			writer.line(1, "<line>")
-			for _, point := range points {
-				writer.line(2, "<position"+attribute("x", formatCoordinate(point.X))+attribute("y", formatCoordinate(point.Y))+"/>")
+			if len(points) > 0 {
+				writer.line(1, "<line>")
+				for _, point := range points {
+					writer.line(2, "<position"+attribute("x", formatCoordinate(point.X))+attribute("y", formatCoordinate(point.Y))+"/>")
+				}
+				writer.line(1, "</line>")
 			}
-			writer.line(1, "</line>")
+			writer.writeNameLabel(1, foreignKey.Label)
 			writer.line(0, "</relationship>")
 			writer.line(0, "")
 		}
@@ -463,7 +467,10 @@ func ExportPgModeler(model lynxmodelerDtos.ModelDto, original []byte) ([]byte, e
 	writer.writeForeignKeys()
 	writer.writeIndexes()
 	writer.writePreserved(false)
+	writer.writeTriggers()
+	writer.writeRules()
 	writer.writeRelationships()
+	writer.writeNotes()
 	writer.line(0, "</dbmodel>")
 	return []byte(writer.builder.String()), nil
 }

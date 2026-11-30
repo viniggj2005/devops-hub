@@ -551,6 +551,7 @@ export const esES: Dictionary = {
       fileTooLarge: 'Archivo demasiado grande ({size} MB); el límite es 32 MB',
       modelFileNotFound: 'Archivo no encontrado: {path}',
       unsupportedDialect: 'Dialecto no soportado: {dialect}',
+      unknownExportFormat: 'Formato de exportación desconocido: {format}',
       invalidModelFile: 'El archivo no es un modelo válido de LynxModeler',
       invalidPgModelerFile: 'El archivo no es un modelo válido de pgModeler (.dbm)',
       newerModelVersion: 'El modelo fue guardado por una versión más nueva de LynxModeler (formato {version})',
