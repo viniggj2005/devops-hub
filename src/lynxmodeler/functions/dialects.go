@@ -23,6 +23,7 @@ type dataType struct {
 
 type Dialect struct {
 	name                string
+	quote               string
 	catalog             []dataType
 	reserved            map[string]bool
 	plainName           *regexp.Regexp
@@ -55,6 +56,7 @@ var oracleReservedWords = strings.Fields(`
 
 var postgresDialect = &Dialect{
 	name:             lynxmodelerDtos.DialectPostgres,
+	quote:            `"`,
 	reserved:         wordSet(postgresReservedWords),
 	plainName:        regexp.MustCompile(`^[a-z_][a-z0-9_$]*$`),
 	maxIdentifier:    63,
@@ -101,6 +103,7 @@ var postgresDialect = &Dialect{
 
 var oracleDialect = &Dialect{
 	name:                lynxmodelerDtos.DialectOracle,
+	quote:               `"`,
 	reserved:            wordSet(oracleReservedWords),
 	plainName:           regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_$#]*$`),
 	maxIdentifier:       128,
@@ -147,6 +150,8 @@ func DialectByName(name string) (*Dialect, bool) {
 		return postgresDialect, true
 	case lynxmodelerDtos.DialectOracle:
 		return oracleDialect, true
+	case lynxmodelerDtos.DialectMysql:
+		return mysqlDialect, true
 	}
 	return nil, false
 }
@@ -189,7 +194,7 @@ func (dialect *Dialect) QuoteIdentifier(name string) string {
 	if dialect.plainName.MatchString(name) && !dialect.isReserved(name) {
 		return name
 	}
-	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
+	return dialect.quote + strings.ReplaceAll(name, dialect.quote, dialect.quote+dialect.quote) + dialect.quote
 }
 
 func (dialect *Dialect) QualifiedName(schema string, name string) string {

@@ -560,7 +560,8 @@ export const esES: Dictionary = {
       emptyScript: 'No hay comandos para ejecutar',
       connectionsUnavailable: 'Las conexiones de TalpaDB no están disponibles',
       connectionDialectMismatch: 'El modelo es {model}, pero la conexión elegida es {connection}',
-      reverseUnsupported: 'La ingeniería inversa solo está disponible para PostgreSQL y Oracle (esta conexión es {engine})',
+      reverseUnsupported: 'La ingeniería inversa solo está disponible para PostgreSQL, Oracle y MySQL/MariaDB (esta conexión es {engine})',
+      mysqlNoDatabase: 'La conexión MySQL/MariaDB no tiene una base de datos seleccionada',
     },
   },
 };

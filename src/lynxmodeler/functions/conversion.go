@@ -195,6 +195,50 @@ func cloneModel(model lynxmodelerDtos.ModelDto) lynxmodelerDtos.ModelDto {
 	return clone
 }
 
+type conversionRules struct {
+	types    map[string]typeConverter
+	defaults []defaultRule
+}
+
+type dialectPair struct {
+	source string
+	target string
+}
+
+var conversionsByPair = map[dialectPair]conversionRules{
+	{lynxmodelerDtos.DialectPostgres, lynxmodelerDtos.DialectOracle}: {postgresToOracle, postgresToOracleDefaults},
+	{lynxmodelerDtos.DialectOracle, lynxmodelerDtos.DialectPostgres}: {oracleToPostgres, oracleToPostgresDefaults},
+	{lynxmodelerDtos.DialectPostgres, lynxmodelerDtos.DialectMysql}:  {postgresToMysql, postgresToMysqlDefaults},
+	{lynxmodelerDtos.DialectMysql, lynxmodelerDtos.DialectPostgres}:  {mysqlToPostgres, mysqlToPostgresDefaults},
+}
+
+var arrayTargetTypes = map[string]string{
+	lynxmodelerDtos.DialectMysql:  "json",
+	lynxmodelerDtos.DialectOracle: "CLOB",
+}
+
+func convertThroughPostgres(model lynxmodelerDtos.ModelDto, targetDialect string) (lynxmodelerDtos.ModelDto, []lynxmodelerDtos.IssueDto, error) {
+	intermediate, firstIssues, err := ConvertModel(model, lynxmodelerDtos.DialectPostgres)
+	if err != nil {
+		return model, nil, err
+	}
+	converted, secondIssues, err := ConvertModel(intermediate, targetDialect)
+	if err != nil {
+		return model, nil, err
+	}
+	return converted, append(firstIssues, secondIssues...), nil
+}
+
+func removedIndexMethod(target *Dialect, method string) bool {
+	switch target {
+	case oracleDialect:
+		return postgresOnlyIndexMethods[method] || mysqlOnlyIndexMethods[method]
+	case mysqlDialect:
+		return mysqlUnsupportedIndexMethods[method]
+	}
+	return method == "BITMAP" || mysqlOnlyIndexMethods[method]
+}
+
 func ConvertModel(model lynxmodelerDtos.ModelDto, targetDialect string) (lynxmodelerDtos.ModelDto, []lynxmodelerDtos.IssueDto, error) {
 	source, sourceSupported := DialectByName(model.Dialect)
 	if !sourceSupported {
@@ -212,16 +256,20 @@ func ConvertModel(model lynxmodelerDtos.ModelDto, targetDialect string) (lynxmod
 		issues = append(issues, lynxmodelerDtos.IssueDto{Code: code, Table: table, Column: column, Params: params, Severity: lynxmodelerDtos.SeverityWarning})
 	}
 
-	converters, defaultRules := postgresToOracle, postgresToOracleDefaults
-	if target == postgresDialect {
-		converters, defaultRules = oracleToPostgres, oracleToPostgresDefaults
+	rules, direct := conversionsByPair[dialectPair{model.Dialect, targetDialect}]
+	if !direct {
+		return convertThroughPostgres(model, targetDialect)
 	}
+	converters, defaultRules := rules.types, rules.defaults
 
 	converted := cloneModel(model)
 	converted.Dialect = targetDialect
 	NormalizeModel(&converted)
 
 	convertSchema := func(schema string) string {
+		if target == mysqlDialect {
+			return ""
+		}
 		if target == oracleDialect && schema == lynxmodelerDtos.DefaultPostgresSchema {
 			return ""
 		}
@@ -259,6 +307,12 @@ func ConvertModel(model lynxmodelerDtos.ModelDto, targetDialect string) (lynxmod
 		}
 	}
 	converted.Schemas = keptSchemas
+	if target == mysqlDialect {
+		if mergedSchemas := modelSchemas(model); len(mergedSchemas) > 0 {
+			report("schemasMerged", "", "", map[string]string{"schemas": strings.Join(mergedSchemas, ", ")})
+		}
+		converted.Schemas = []string{}
+	}
 	for _, userType := range removedTypes {
 		report("userTypeRemoved", "", "", map[string]string{"typeName": userType.Name, "kind": userType.Kind})
 	}
@@ -273,11 +327,15 @@ func ConvertModel(model lynxmodelerDtos.ModelDto, targetDialect string) (lynxmod
 				report("userTypeInlined", table.Name, column.Name, map[string]string{"typeName": removedType.Name, "type": source.FormatType(*column)})
 			}
 			originalType := source.FormatType(*column)
-			if findUserType(converted.Types, column.DataType) != nil {
-				column.DataType = strings.TrimPrefix(column.DataType, lynxmodelerDtos.DefaultPostgresSchema+".")
-			} else if column.Dimensions > 0 && target == oracleDialect {
-				column.DataType, column.Length, column.Scale, column.Dimensions = "CLOB", nil, nil, 0
-				report("arrayConverted", table.Name, column.Name, map[string]string{"type": originalType})
+			arrayType, arraysReplaced := arrayTargetTypes[targetDialect]
+			if userType := findUserType(model.Types, column.DataType); userType != nil && target.SupportsTypeKind(userType.Kind) {
+				column.DataType = userType.Name
+				if typeSchema := convertSchema(userType.Schema); typeSchema != "" && typeSchema != lynxmodelerDtos.DefaultPostgresSchema {
+					column.DataType = typeSchema + "." + userType.Name
+				}
+			} else if column.Dimensions > 0 && arraysReplaced {
+				column.DataType, column.Length, column.Scale, column.Dimensions = arrayType, nil, nil, 0
+				report("arrayConverted", table.Name, column.Name, map[string]string{"type": originalType, "to": arrayType})
 			} else if converter, known := converters[strings.ToLower(strings.TrimSpace(column.DataType))]; known {
 				result := converter(*column)
 				column.DataType, column.Length, column.Scale = result.name, result.length, result.scale
@@ -316,8 +374,7 @@ func ConvertModel(model lynxmodelerDtos.ModelDto, targetDialect string) (lynxmod
 		for indexPosition := range table.Indexes {
 			index := &table.Indexes[indexPosition]
 			method := strings.ToUpper(strings.TrimSpace(index.Method))
-			removeMethod := (target == oracleDialect && postgresOnlyIndexMethods[method]) || (target == postgresDialect && method == "BITMAP")
-			if removeMethod {
+			if method != "" && removedIndexMethod(target, method) {
 				report("indexMethodRemoved", table.Name, "", map[string]string{"index": index.Name, "method": method})
 				index.Method = ""
 			}
@@ -334,6 +391,15 @@ func ConvertModel(model lynxmodelerDtos.ModelDto, targetDialect string) (lynxmod
 	for sequenceIndex := range converted.Sequences {
 		sequence := &converted.Sequences[sequenceIndex]
 		sequence.Schema = convertSchema(sequence.Schema)
+	}
+	if source == postgresDialect {
+		dedupeConstraintNames(&converted, target, report)
+	}
+	if target == mysqlDialect {
+		for _, sequence := range converted.Sequences {
+			report("sequenceRemoved", "", "", map[string]string{"name": sequence.Name})
+		}
+		converted.Sequences = []lynxmodelerDtos.SequenceDto{}
 	}
 	return converted, issues, nil
 }

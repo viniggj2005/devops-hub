@@ -256,7 +256,7 @@ const ForeignKeyWindow: React.FC<WindowProps<'foreignKey'>> = ({ editorWindow, i
                 ))}
               </select>
             </div>
-            {model.dialect === 'postgres' && (
+            {updateActions[model.dialect].length > 0 && (
               <div>
                 <label className={fieldLabel}>{editorTexts.onUpdate}</label>
                 <select
@@ -264,7 +264,7 @@ const ForeignKeyWindow: React.FC<WindowProps<'foreignKey'>> = ({ editorWindow, i
                   className={inputField}
                   onChange={(event) => updateForeignKey({ onUpdate: event.target.value })}
                 >
-                  {updateActions.map((action) => (
+                  {updateActions[model.dialect].map((action) => (
                     <option key={action} value={action}>
                       {actionLabel(action)}
                     </option>

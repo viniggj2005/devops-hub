@@ -7,6 +7,7 @@ import type {
 } from '../../../interfaces/LynxModelerInterfaces';
 
 export const supportedTypeKinds: Record<LynxDialect, UserTypeKind[]> = {
+  mysql: ['enum'],
   oracle: ['composite'],
   postgres: ['enum', 'composite', 'domain'],
 };
@@ -35,9 +36,7 @@ export const typeMatches = (dataType: string, userType: Pick<UserType, 'name' | 
 };
 
 const textType = (dialect: LynxDialect) =>
-  dialect === 'postgres'
-    ? { dataType: 'text', length: null }
-    : { dataType: 'VARCHAR2', length: 255 };
+  dialect === 'oracle' ? { dataType: 'VARCHAR2', length: 255 } : { dataType: 'text', length: null };
 
 export const createUserType = (
   model: LynxModel,
@@ -57,7 +56,7 @@ export const createUserType = (
     notNull: false,
     attributes: kind === 'composite' ? [{ id: generateId(), name: 'field', dataType, length }] : [],
     ...(kind === 'domain'
-      ? { baseType: model.dialect === 'postgres' ? 'varchar' : 'VARCHAR2', length: 255 }
+      ? { baseType: model.dialect === 'oracle' ? 'VARCHAR2' : 'varchar', length: 255 }
       : {}),
   };
   return { userType, model: { ...model, types: [...model.types, userType] } };

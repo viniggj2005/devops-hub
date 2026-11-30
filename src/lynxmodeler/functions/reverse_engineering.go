@@ -16,7 +16,7 @@ type CatalogQuerier interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-var errReverseUnsupported = appErrors.New("lynxmodeler.reverseUnsupported", "a engenharia reversa está disponível apenas para PostgreSQL e Oracle (esta conexão é {engine})")
+var errReverseUnsupported = appErrors.New("lynxmodeler.reverseUnsupported", "a engenharia reversa está disponível apenas para PostgreSQL, Oracle e MySQL/MariaDB (esta conexão é {engine})")
 
 var sizedTypePattern = regexp.MustCompile(`^(.*?)\((\d+)(?:\s*,\s*(-?\d+))?(?:\s+(?:CHAR|BYTE))?\)(.*)$`)
 
@@ -117,6 +117,8 @@ func ReverseEngineer(ctx context.Context, db CatalogQuerier, dialectName string,
 		return reversePostgres(ctx, db, modelName, schemas)
 	case lynxmodelerDtos.DialectOracle:
 		return reverseOracle(ctx, db, modelName, schemas)
+	case lynxmodelerDtos.DialectMysql:
+		return reverseMysql(ctx, db, modelName)
 	}
 	return lynxmodelerDtos.ModelDto{}, nil, errReverseUnsupported.With("engine", dialectName)
 }

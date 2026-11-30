@@ -66,8 +66,8 @@ const identifierColumn = (dialect: LynxDialect): ModelColumn => ({
   name: 'id',
   notNull: true,
   identity: true,
-  dataType: dialect === 'postgres' ? 'bigint' : 'NUMBER',
-  length: dialect === 'postgres' ? null : 19,
+  dataType: dialect === 'oracle' ? 'NUMBER' : 'bigint',
+  length: dialect === 'oracle' ? 19 : null,
 });
 
 export const createColumn = (table: ModelTable, dialect: LynxDialect): ModelColumn => ({
@@ -78,7 +78,7 @@ export const createColumn = (table: ModelTable, dialect: LynxDialect): ModelColu
     'column',
     table.columns.map((column) => column.name)
   ),
-  dataType: dialect === 'postgres' ? 'varchar' : 'VARCHAR2',
+  dataType: dialect === 'oracle' ? 'VARCHAR2' : 'varchar',
   length: 255,
 });
 

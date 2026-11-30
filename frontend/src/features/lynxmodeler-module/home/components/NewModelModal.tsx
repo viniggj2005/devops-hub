@@ -13,7 +13,7 @@ interface NewModelModalProps {
   onCreate: (name: string, dialect: LynxDialect, folder: string | null) => void;
 }
 
-const dialectOptions: LynxDialect[] = ['postgres', 'oracle'];
+const dialectOptions: LynxDialect[] = ['postgres', 'oracle', 'mysql'];
 
 const NewModelModal: React.FC<NewModelModalProps> = ({
   isOpen,
@@ -28,6 +28,7 @@ const NewModelModal: React.FC<NewModelModalProps> = ({
   const [folder, setFolder] = useState<string | null>(null);
   const [dialect, setDialect] = useState<LynxDialect>('postgres');
   const dialectHints: Record<LynxDialect, string> = {
+    mysql: modalTexts.mysqlHint,
     oracle: modalTexts.oracleHint,
     postgres: modalTexts.postgresHint,
   };

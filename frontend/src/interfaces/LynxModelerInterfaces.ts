@@ -7,7 +7,7 @@ import type {
 
 export type LynxView = 'home' | 'workspace';
 
-export type LynxDialect = 'oracle' | 'postgres';
+export type LynxDialect = 'mysql' | 'oracle' | 'postgres';
 
 export type ModelExportFormat = 'sql' | 'dbm' | 'lynx';
 

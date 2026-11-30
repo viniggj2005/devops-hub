@@ -30,6 +30,7 @@ type dialect struct {
 	hashComments      bool
 	triggerBlocks     bool
 	returningRows     bool
+	inlineTriggers    bool
 	bracketIdentifier bool
 	rowKeywords       map[string]bool
 }
@@ -96,6 +97,7 @@ var sqliteDialect = dialect{
 var mysqlDialect = dialect{
 	hashComments:      true,
 	triggerBlocks:     true,
+	inlineTriggers:    true,
 	bracketIdentifier: true,
 	rowKeywords: map[string]bool{
 		"DESC":     true,
@@ -302,12 +304,51 @@ func isRuleStatement(tokens []token) bool {
 	return len(words) == 4 && words[1] == "OR" && words[2] == "REPLACE" && words[3] == "RULE"
 }
 
+var compoundEndings = map[string]bool{"IF": true, "LOOP": true, "WHILE": true, "REPEAT": true}
+
+var triggerOrderWords = map[string]bool{"FOLLOWS": true, "PRECEDES": true}
+
+func nextWord(tokens []token, position int) string {
+	if position+1 < len(tokens) && tokens[position+1].kind == tokenWord {
+		return tokens[position+1].upper
+	}
+	return ""
+}
+
+type triggerBodyState struct {
+	lastWord      string
+	rowSeen       bool
+	skipOrder     bool
+	singleCommand bool
+}
+
+func (state *triggerBodyState) observe(item token) {
+	if item.kind != tokenWord && item.kind != tokenQuoted {
+		return
+	}
+	switch {
+	case state.skipOrder:
+		state.skipOrder = false
+	case state.rowSeen && item.kind == tokenWord && triggerOrderWords[item.upper]:
+		state.skipOrder = true
+	case state.rowSeen:
+		state.rowSeen = false
+		state.singleCommand = item.upper != "BEGIN"
+	case item.kind == tokenWord && item.upper == "ROW" && state.lastWord == "EACH":
+		state.rowSeen = true
+	}
+	if item.kind == tokenWord {
+		state.lastWord = item.upper
+	}
+}
+
 func splitStatements(script string, language dialect) []Statement {
 	statements := []Statement{}
 	current := []token{}
 	blockDepth := 0
 	parenDepth := 0
 	sawBlockBegin := false
+	body := triggerBodyState{}
 
 	flush := func() {
 		if len(current) == 0 {
@@ -318,9 +359,11 @@ func splitStatements(script string, language dialect) []Statement {
 		blockDepth = 0
 		parenDepth = 0
 		sawBlockBegin = false
+		body = triggerBodyState{}
 	}
 
-	for _, item := range tokenize(script, language) {
+	tokens := tokenize(script, language)
+	for position, item := range tokens {
 		if item.kind == tokenSlashLine {
 			flush()
 			continue
@@ -328,13 +371,17 @@ func splitStatements(script string, language dialect) []Statement {
 		inPlsql := language.plsqlBlocks && isPlsqlBlock(current)
 		inTrigger := language.triggerBlocks && isTriggerBlock(current)
 
+		if inTrigger && language.inlineTriggers && blockDepth == 0 {
+			body.observe(item)
+		}
+
 		if inTrigger && item.kind == tokenWord {
 			switch item.upper {
 			case "BEGIN", "CASE":
 				blockDepth++
 				sawBlockBegin = sawBlockBegin || item.upper == "BEGIN"
 			case "END":
-				if blockDepth > 0 {
+				if blockDepth > 0 && !compoundEndings[nextWord(tokens, position)] {
 					blockDepth--
 				}
 			}
@@ -358,7 +405,7 @@ func splitStatements(script string, language dialect) []Statement {
 				current = append(current, item)
 				continue
 			}
-			if inTrigger && (!sawBlockBegin || blockDepth > 0) {
+			if inTrigger && !body.singleCommand && (!sawBlockBegin || blockDepth > 0) {
 				current = append(current, item)
 				continue
 			}

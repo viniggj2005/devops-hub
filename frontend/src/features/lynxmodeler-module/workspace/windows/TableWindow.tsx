@@ -27,6 +27,7 @@ import {
 } from '../../components/FormStyles';
 
 const tabsByDialect: Record<LynxDialect, TableWindowTab[]> = {
+  mysql: ['columns', 'relations', 'constraints', 'indexes', 'triggers'],
   oracle: ['columns', 'relations', 'constraints', 'indexes', 'triggers'],
   postgres: ['columns', 'relations', 'constraints', 'indexes', 'triggers', 'rules'],
 };

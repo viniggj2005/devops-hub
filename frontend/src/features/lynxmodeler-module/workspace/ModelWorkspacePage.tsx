@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import ImportReportModal from './modals/ImportReportModal';
 import WorkspaceWindows from './windows/WorkspaceWindows';
 import ModelDiagramView from './components/ModelDiagramView';
-import ConvertDialectModal from './modals/ConvertDialectModal';
+import ConvertDialectModal, { conversionTargets } from './modals/ConvertDialectModal';
 import ImportDatabaseModal from '../home/components/ImportDatabaseModal';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useLynxModelerStore } from '../LynxModelerStore';
@@ -101,9 +101,7 @@ const ModelWorkspacePage: React.FC = () => {
     [tableActions]
   );
 
-  const targetDialect: LynxDialect = dialect === 'postgres' ? 'oracle' : 'postgres';
-
-  const previewConversion = async () => {
+  const previewConversion = async (targetDialect: LynxDialect) => {
     if (!token || !model) return;
     try {
       setConversion(await LynxModelerServices.convertModel(token, model, targetDialect));
@@ -291,9 +289,11 @@ const ModelWorkspacePage: React.FC = () => {
             <FolderTree className="w-3.5 h-3.5" /> {workspaceTexts.schemas}
           </button>
         )}
-        <button className={toolButton} onClick={previewConversion}>
-          <Repeat className="w-3.5 h-3.5" />{' '}
-          {formatMessage(workspaceTexts.convert, { dialect: dialectNames[targetDialect] })}
+        <button
+          className={toolButton}
+          onClick={() => previewConversion(conversionTargets(model.dialect)[0])}
+        >
+          <Repeat className="w-3.5 h-3.5" /> {workspaceTexts.convertDialect}
         </button>
         <div className="ml-auto flex items-center gap-1">
           <button
@@ -369,6 +369,7 @@ const ModelWorkspacePage: React.FC = () => {
         from={model.dialect}
         preview={conversion}
         onApply={applyConversion}
+        onSelectTarget={previewConversion}
         onClose={() => setConversion(null)}
       />
       <ImportReportModal />

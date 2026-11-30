@@ -213,7 +213,7 @@ const RelationWindow: React.FC<WindowProps<'relation'>> = ({ editorWindow, initi
                   ))}
                 </select>
               </div>
-              {model.dialect === 'postgres' && (
+              {updateActions[model.dialect].length > 0 && (
                 <div>
                   <label className={fieldLabel}>{editorTexts.onUpdate}</label>
                   <select
@@ -221,7 +221,7 @@ const RelationWindow: React.FC<WindowProps<'relation'>> = ({ editorWindow, initi
                     className={inputField}
                     onChange={(event) => update({ onUpdate: event.target.value })}
                   >
-                    {updateActions.map((action) => (
+                    {updateActions[model.dialect].map((action) => (
                       <option key={action} value={action}>
                         {actionLabel(action)}
                       </option>

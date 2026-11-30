@@ -26,9 +26,15 @@ const TriggersTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
   const { dictionary } = useTranslation();
   const editorTexts = dictionary.lynxmodeler.editor;
   const triggerTexts = editorTexts.trigger;
+  const isMysql = model.dialect === 'mysql';
   const isPostgres = model.dialect === 'postgres';
   const tableColumns = table.columns.map((column) => column.name);
   const availableEvents = triggerEventsOf(model.dialect);
+  const dialectHints = {
+    mysql: triggerTexts.mysqlHint,
+    oracle: triggerTexts.oracleHint,
+    postgres: triggerTexts.postgresHint,
+  };
 
   const updateTrigger = (
     triggerPosition: number,
@@ -59,15 +65,15 @@ const TriggersTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
 
   return (
     <div className="p-3 space-y-2">
-      <p className="text-[11px] text-gray-400 dark:text-zinc-500">
-        {isPostgres ? triggerTexts.postgresHint : triggerTexts.oracleHint}
-      </p>
+      <p className="text-[11px] text-gray-400 dark:text-zinc-500">{dialectHints[model.dialect]}</p>
       {table.triggers.length === 0 && (
         <p className="text-xs text-gray-400">{editorTexts.noItems}</p>
       )}
       {table.triggers.map((trigger, triggerPosition) => (
         <div key={triggerPosition} className={cardClass}>
-          <div className="grid grid-cols-[1fr_8rem_auto_auto] gap-2 items-center">
+          <div
+            className={`grid gap-2 items-center ${isMysql ? 'grid-cols-[1fr_8rem_auto]' : 'grid-cols-[1fr_8rem_auto_auto]'}`}
+          >
             <input
               value={trigger.name}
               title={editorTexts.name}
@@ -92,18 +98,20 @@ const TriggersTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
                 </option>
               ))}
             </select>
-            <div className="flex gap-0.5 p-0.5 rounded-lg bg-gray-100 dark:bg-white/5">
-              {triggerForEachOptions.map((forEach) => (
-                <button
-                  key={forEach}
-                  title={triggerTexts.forEachHints[forEach]}
-                  className={segmentButton(trigger.forEach === forEach)}
-                  onClick={() => updateTrigger(triggerPosition, 'forEach', { forEach })}
-                >
-                  {triggerTexts.forEach[forEach]}
-                </button>
-              ))}
-            </div>
+            {!isMysql && (
+              <div className="flex gap-0.5 p-0.5 rounded-lg bg-gray-100 dark:bg-white/5">
+                {triggerForEachOptions.map((forEach) => (
+                  <button
+                    key={forEach}
+                    title={triggerTexts.forEachHints[forEach]}
+                    className={segmentButton(trigger.forEach === forEach)}
+                    onClick={() => updateTrigger(triggerPosition, 'forEach', { forEach })}
+                  >
+                    {triggerTexts.forEach[forEach]}
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               title={editorTexts.remove}
               className={`${iconButton} hover:!text-rose-500`}
@@ -121,7 +129,7 @@ const TriggersTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
                 className={toggleChip(trigger.events.includes(event))}
                 onClick={() =>
                   updateTrigger(triggerPosition, 'events', {
-                    events: toggleTriggerEvent(trigger.events, event),
+                    events: isMysql ? [event] : toggleTriggerEvent(trigger.events, event),
                   })
                 }
               >
@@ -130,7 +138,7 @@ const TriggersTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
             ))}
           </div>
 
-          {trigger.events.includes('UPDATE') && (
+          {trigger.events.includes('UPDATE') && !isMysql && (
             <div>
               <span className={fieldLabel}>{triggerTexts.updateColumns}</span>
               <ColumnPicker
@@ -181,32 +189,34 @@ const TriggersTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
             </div>
           )}
 
-          <div className={`grid gap-2 ${isPostgres ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            <div>
-              <label className={fieldLabel}>{triggerTexts.condition}</label>
-              <input
-                value={trigger.condition ?? ''}
-                disabled={trigger.forEach === 'STATEMENT'}
-                placeholder={triggerTexts.conditionPlaceholder}
-                className={`${compactInput} font-mono disabled:opacity-50`}
-                onChange={(event) =>
-                  updateTrigger(triggerPosition, 'condition', { condition: event.target.value })
-                }
-              />
-            </div>
-            {isPostgres && (
+          {!isMysql && (
+            <div className={`grid gap-2 ${isPostgres ? 'grid-cols-2' : 'grid-cols-1'}`}>
               <div>
-                <label className={fieldLabel}>{editorTexts.comment}</label>
+                <label className={fieldLabel}>{triggerTexts.condition}</label>
                 <input
-                  value={trigger.comment ?? ''}
-                  className={compactInput}
+                  value={trigger.condition ?? ''}
+                  disabled={trigger.forEach === 'STATEMENT'}
+                  placeholder={triggerTexts.conditionPlaceholder}
+                  className={`${compactInput} font-mono disabled:opacity-50`}
                   onChange={(event) =>
-                    updateTrigger(triggerPosition, 'comment', { comment: event.target.value })
+                    updateTrigger(triggerPosition, 'condition', { condition: event.target.value })
                   }
                 />
               </div>
-            )}
-          </div>
+              {isPostgres && (
+                <div>
+                  <label className={fieldLabel}>{editorTexts.comment}</label>
+                  <input
+                    value={trigger.comment ?? ''}
+                    className={compactInput}
+                    onChange={(event) =>
+                      updateTrigger(triggerPosition, 'comment', { comment: event.target.value })
+                    }
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ))}
       <button className={accentLink} onClick={addTrigger}>

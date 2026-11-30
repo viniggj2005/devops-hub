@@ -560,7 +560,8 @@ export const enUS: Dictionary = {
       emptyScript: 'There are no statements to run',
       connectionsUnavailable: 'TalpaDB connections are not available',
       connectionDialectMismatch: 'The model is {model}, but the chosen connection is {connection}',
-      reverseUnsupported: 'Reverse engineering is only available for PostgreSQL and Oracle (this connection is {engine})',
+      reverseUnsupported: 'Reverse engineering is only available for PostgreSQL, Oracle and MySQL/MariaDB (this connection is {engine})',
+      mysqlNoDatabase: 'The MySQL/MariaDB connection has no database selected',
     },
   },
 };

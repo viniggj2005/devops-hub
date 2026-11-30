@@ -17,7 +17,10 @@ export const triggerForEachOptions: TriggerForEach[] = ['ROW', 'STATEMENT'];
 
 const triggerEventOrder: TriggerEvent[] = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'];
 
-const oracleBodyTemplate = 'BEGIN\n  NULL;\nEND;';
+const bodyTemplates: Partial<Record<LynxDialect, string>> = {
+  mysql: 'BEGIN\n\nEND',
+  oracle: 'BEGIN\n  NULL;\nEND;',
+};
 
 export const triggerEventsOf = (dialect: LynxDialect): TriggerEvent[] =>
   dialect === 'postgres'
@@ -34,18 +37,21 @@ export const toggleTriggerEvent = (events: TriggerEvent[], event: TriggerEvent):
   return triggerEventOrder.filter((candidate) => selected.includes(candidate));
 };
 
-export const createTrigger = (model: LynxModel, table: ModelTable): ModelTrigger => ({
-  name: uniqueName(
-    `${table.name}_trg`,
-    model.tables.flatMap((candidate) => candidate.triggers.map((trigger) => trigger.name))
-  ),
-  timing: 'BEFORE',
-  forEach: 'ROW',
-  columns: [],
-  arguments: [],
-  events: ['INSERT', 'UPDATE'],
-  ...(model.dialect === 'oracle' ? { body: oracleBodyTemplate } : { function: '' }),
-});
+export const createTrigger = (model: LynxModel, table: ModelTable): ModelTrigger => {
+  const body = bodyTemplates[model.dialect];
+  return {
+    name: uniqueName(
+      `${table.name}_trg`,
+      model.tables.flatMap((candidate) => candidate.triggers.map((trigger) => trigger.name))
+    ),
+    timing: 'BEFORE',
+    forEach: 'ROW',
+    columns: [],
+    arguments: [],
+    events: model.dialect === 'mysql' ? ['INSERT'] : ['INSERT', 'UPDATE'],
+    ...(body === undefined ? { function: '' } : { body }),
+  };
+};
 
 export const createRule = (table: ModelTable): ModelRule => ({
   name: uniqueName(

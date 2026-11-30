@@ -10,6 +10,21 @@ func (validator *validator) reportTrigger(code string, table *lynxmodelerDtos.Ta
 	validator.report(lynxmodelerDtos.SeverityError, code, table.Name, column, map[string]string{"name": name})
 }
 
+func (validator *validator) checkMysqlTrigger(table *lynxmodelerDtos.TableDto, trigger lynxmodelerDtos.TriggerDto) {
+	if len(trigger.Events) > 1 {
+		validator.reportTrigger("triggerSingleEvent", table, "", trigger.Name)
+	}
+	if trigger.ForEach == lynxmodelerDtos.TriggerForEachStmt {
+		validator.reportTrigger("triggerStatementUnsupported", table, "", trigger.Name)
+	}
+	if strings.TrimSpace(trigger.Condition) != "" {
+		validator.reportTrigger("triggerConditionUnsupported", table, "", trigger.Name)
+	}
+	if len(trigger.Columns) > 0 {
+		validator.reportTrigger("triggerColumnsUnsupported", table, "", trigger.Name)
+	}
+}
+
 func (validator *validator) checkTrigger(table *lynxmodelerDtos.TableDto, trigger lynxmodelerDtos.TriggerDto) {
 	if strings.TrimSpace(trigger.Name) == "" {
 		validator.report(lynxmodelerDtos.SeverityError, "triggerNameRequired", table.Name, "", nil)
@@ -19,7 +34,7 @@ func (validator *validator) checkTrigger(table *lynxmodelerDtos.TableDto, trigge
 	if len(trigger.Events) == 0 {
 		validator.reportTrigger("triggerEventsRequired", table, "", trigger.Name)
 	}
-	if validator.dialect == oracleDialect && strings.TrimSpace(trigger.Body) == "" {
+	if validator.dialect != postgresDialect && strings.TrimSpace(trigger.Body) == "" {
 		validator.reportTrigger("triggerBodyRequired", table, "", trigger.Name)
 	}
 	if validator.dialect == postgresDialect && trigger.Function == "" {
@@ -29,11 +44,15 @@ func (validator *validator) checkTrigger(table *lynxmodelerDtos.TableDto, trigge
 		validator.reportTrigger("triggerInsteadOfTable", table, "", trigger.Name)
 	}
 	if hasEvent(trigger.Events, eventTruncate) {
-		if validator.dialect == oracleDialect {
+		if validator.dialect != postgresDialect {
 			validator.reportTrigger("triggerTruncateUnsupported", table, "", trigger.Name)
 		} else if trigger.ForEach == lynxmodelerDtos.TriggerForEachRow {
 			validator.reportTrigger("triggerTruncatePerRow", table, "", trigger.Name)
 		}
+	}
+	if validator.dialect == mysqlDialect {
+		validator.checkMysqlTrigger(table, trigger)
+		return
 	}
 	if strings.TrimSpace(trigger.Condition) != "" && trigger.ForEach == lynxmodelerDtos.TriggerForEachStmt {
 		validator.reportTrigger("triggerConditionPerStatement", table, "", trigger.Name)

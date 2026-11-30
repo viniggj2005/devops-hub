@@ -193,12 +193,15 @@ func (validator *validator) checkObjectNames(model lynxmodelerDtos.ModelDto) {
 	}
 	for _, table := range model.Tables {
 		indexScope := "index:" + table.Schema
+		if validator.dialect == mysqlDialect {
+			indexScope = "index:" + table.Schema + "." + table.Name
+		}
 		constraintScope := "constraint:" + table.Schema
 		if validator.dialect == postgresDialect {
 			constraintScope = "constraint:" + table.Schema + "." + table.Name
 		}
 		indexBacked := []string{}
-		if table.PrimaryKey != nil {
+		if table.PrimaryKey != nil && validator.dialect != mysqlDialect {
 			indexBacked = append(indexBacked, table.PrimaryKey.Name)
 		}
 		for _, unique := range table.Uniques {
@@ -353,5 +356,8 @@ func ValidateModel(model lynxmodelerDtos.ModelDto) ([]lynxmodelerDtos.IssueDto, 
 	}
 	validator.checkTypes(model, seenTables)
 	validator.checkObjectNames(model)
+	if dialect == mysqlDialect {
+		validator.checkMysqlModel(model)
+	}
 	return validator.issues, nil
 }

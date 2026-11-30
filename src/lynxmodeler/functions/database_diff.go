@@ -23,6 +23,7 @@ var currentTimestampAliases = map[string]string{
 
 var defaultTypeLengths = map[string]map[string]int{
 	lynxmodelerDtos.DialectPostgres: {"char": 1, "bit": 1},
+	lynxmodelerDtos.DialectMysql:    {"char": 1, "bit": 1, "binary": 1, "decimal": 10},
 	lynxmodelerDtos.DialectOracle:   {"CHAR": 1, "NCHAR": 1, "TIMESTAMP": 6, "TIMESTAMP WITH TIME ZONE": 6, "TIMESTAMP WITH LOCAL TIME ZONE": 6, "FLOAT": 126},
 }
 
@@ -36,7 +37,7 @@ type databaseAligner struct {
 }
 
 func objectKey(dialect string, schema string, name string) string {
-	if dialect == lynxmodelerDtos.DialectOracle {
+	if dialect == lynxmodelerDtos.DialectOracle || dialect == lynxmodelerDtos.DialectMysql {
 		return strings.ToLower(name)
 	}
 	if schema == "" {
@@ -101,6 +102,11 @@ func (aligner *databaseAligner) canonicalType(dataType string, length *int, scal
 		if oracleIntegerAliases[typeName] {
 			return "NUMBER", 38, -1
 		}
+	} else if aligner.dialect == lynxmodelerDtos.DialectMysql {
+		typeName = strings.ToLower(typeName)
+		if alias, known := mysqlTypeAliases[typeName]; known {
+			typeName = alias
+		}
 	} else {
 		typeName = strings.TrimPrefix(strings.ToLower(typeName), lynxmodelerDtos.DefaultPostgresSchema+".")
 		if alias, known := typeAliases[typeName]; known {
@@ -120,6 +126,9 @@ func (aligner *databaseAligner) canonicalType(dataType string, length *int, scal
 }
 
 func (aligner *databaseAligner) sameType(databaseType string, databaseLength *int, databaseScale *int, modelType string, modelLength *int, modelScale *int) bool {
+	if matched, isEnum := aligner.sameEnum(databaseType, modelType); isEnum {
+		return matched
+	}
 	if databaseKey, modelKey := aligner.userTypeKey(databaseType), aligner.userTypeKey(modelType); databaseKey != "" || modelKey != "" {
 		return databaseKey == modelKey
 	}
@@ -147,7 +156,7 @@ func (aligner *databaseAligner) alignColumns(database *lynxmodelerDtos.TableDto,
 		if column.Dimensions == match.Dimensions && aligner.sameType(column.DataType, column.Length, column.Scale, match.DataType, match.Length, match.Scale) {
 			column.Scale, column.Length, column.DataType = match.Scale, match.Length, match.DataType
 		}
-		if normalizedDefault(column.DefaultValue) == normalizedDefault(match.DefaultValue) {
+		if aligner.sameDefault(column.DefaultValue, match.DefaultValue) {
 			column.DefaultValue = match.DefaultValue
 		}
 		if strings.TrimSpace(column.Comment) == strings.TrimSpace(match.Comment) {
@@ -171,6 +180,7 @@ func sameColumnSet(first []string, second []string) bool {
 }
 
 func (aligner *databaseAligner) alignConstraints(database *lynxmodelerDtos.TableDto, model *lynxmodelerDtos.TableDto, tableIDs map[string]string) {
+	aligner.moveUniqueIndexes(database, model)
 	if database.PrimaryKey != nil && model.PrimaryKey != nil && sameColumnSet(database.PrimaryKey.Columns, model.PrimaryKey.Columns) {
 		database.PrimaryKey = &lynxmodelerDtos.PrimaryKeyDto{Name: model.PrimaryKey.Name, Columns: model.PrimaryKey.Columns}
 	} else if database.PrimaryKey != nil && (model.PrimaryKey == nil || len(model.PrimaryKey.Columns) == 0) && aligner.keepOnly {
@@ -199,7 +209,7 @@ func (aligner *databaseAligner) alignConstraints(database *lynxmodelerDtos.Table
 	for _, check := range database.Checks {
 		matched := false
 		for _, candidate := range model.Checks {
-			sameExpression := normalizedExpression(candidate.Expression) == normalizedExpression(check.Expression)
+			sameExpression := aligner.sameExpression(check.Expression, candidate.Expression)
 			if strings.EqualFold(candidate.Name, check.Name) || sameExpression {
 				if sameExpression {
 					check = candidate
@@ -234,6 +244,12 @@ func (aligner *databaseAligner) alignConstraints(database *lynxmodelerDtos.Table
 					foreignKey.Name = candidate.Name
 					foreignKey.Columns = candidate.Columns
 					foreignKey.ReferencedColumns = candidate.ReferencedColumns
+				}
+				if aligner.dialect == lynxmodelerDtos.DialectMysql && equivalentMysqlAction(foreignKey.OnDelete, candidate.OnDelete) {
+					foreignKey.OnDelete = candidate.OnDelete
+				}
+				if aligner.dialect == lynxmodelerDtos.DialectMysql && equivalentMysqlAction(foreignKey.OnUpdate, candidate.OnUpdate) {
+					foreignKey.OnUpdate = candidate.OnUpdate
 				}
 				matched = true
 				break
@@ -393,6 +409,9 @@ func AlignDatabaseModel(database lynxmodelerDtos.ModelDto, current lynxmodelerDt
 	aligned := cloneModel(database)
 	NormalizeModel(&aligned)
 	NormalizeModel(&current)
+	if current.Dialect == lynxmodelerDtos.DialectMysql {
+		renameCollidingEnums(&aligned, current.Types)
+	}
 	aligner := &databaseAligner{
 		types:    append(append([]lynxmodelerDtos.UserTypeDto{}, current.Types...), aligned.Types...),
 		dialect:  current.Dialect,
@@ -446,7 +465,11 @@ func AlignDatabaseModel(database lynxmodelerDtos.ModelDto, current lynxmodelerDt
 		aligner.alignRules(table, match)
 	}
 	aligned.Tables = tables
-	aligned.Types = aligner.alignTypes(aligned.Types, current.Types)
+	if current.Dialect == lynxmodelerDtos.DialectMysql {
+		aligned.Types = mysqlAlignedTypes(aligned.Types, current.Types)
+	} else {
+		aligned.Types = aligner.alignTypes(aligned.Types, current.Types)
+	}
 	aligned.Sequences = aligner.alignSequences(aligned.Sequences, current.Sequences)
 
 	if options.KeepMissing {

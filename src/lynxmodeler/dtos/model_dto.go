@@ -3,6 +3,7 @@ package lynxmodelerDtos
 const (
 	ModelFormat           = "lynxmodeler"
 	ModelFormatVersion    = 1
+	DialectMysql          = "mysql"
 	DialectOracle         = "oracle"
 	DialectPostgres       = "postgres"
 	DefaultPostgresSchema = "public"

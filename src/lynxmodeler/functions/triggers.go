@@ -18,6 +18,8 @@ var ruleEvents = wordSet([]string{"INSERT", "UPDATE", "DELETE"})
 
 var functionCallSuffix = regexp.MustCompile(`\s*\(\s*\)\s*$`)
 
+var blockBodyPattern = regexp.MustCompile(`(?is)^begin\b(.*)\bend$`)
+
 var triggerTimings = wordSet([]string{
 	lynxmodelerDtos.TriggerTimingAfter,
 	lynxmodelerDtos.TriggerTimingBefore,
@@ -94,6 +96,9 @@ func (writer *ddlWriter) triggerDefinition(table *lynxmodelerDtos.TableDto, trig
 		keyword + writer.dialect.QuoteIdentifier(trigger.Name),
 		"  " + trigger.Timing + " " + writer.triggerEvents(trigger) + " ON " + writer.dialect.QualifiedName(table.Schema, table.Name),
 	}
+	if writer.dialect == mysqlDialect {
+		return strings.Join(append(lines, "  FOR EACH ROW", mysqlTriggerBody(trigger.Body)), "\n")
+	}
 	if writer.dialect == postgresDialect || trigger.ForEach == lynxmodelerDtos.TriggerForEachRow {
 		lines = append(lines, "  FOR EACH "+trigger.ForEach)
 	}
@@ -113,6 +118,10 @@ func (writer *ddlWriter) createTrigger(table *lynxmodelerDtos.TableDto, trigger 
 		writer.addBlock(writer.triggerDefinition(table, trigger))
 		return
 	}
+	if writer.dialect == mysqlDialect {
+		writer.add(writer.triggerDefinition(table, trigger))
+		return
+	}
 	writer.add(writer.triggerDefinition(table, trigger))
 	if trigger.Comment != "" {
 		writer.add("COMMENT ON TRIGGER " + writer.dialect.QuoteIdentifier(trigger.Name) + " ON " +
@@ -121,7 +130,7 @@ func (writer *ddlWriter) createTrigger(table *lynxmodelerDtos.TableDto, trigger 
 }
 
 func (writer *ddlWriter) dropTrigger(table *lynxmodelerDtos.TableDto, name string) {
-	if writer.dialect == oracleDialect {
+	if writer.dialect != postgresDialect {
 		writer.add("DROP TRIGGER " + writer.dialect.QuoteIdentifier(name))
 		return
 	}
@@ -233,7 +242,23 @@ func triggerChanged(renames map[string]string, base lynxmodelerDtos.TriggerDto, 
 		!sameFunction(base.Function, current.Function) ||
 		!sameColumnSet(translateNames(base.Columns, renames), current.Columns) ||
 		normalizedExpression(base.Condition) != normalizedExpression(current.Condition) ||
-		normalizedStatement(base.Body) != normalizedStatement(current.Body)
+		normalizedTriggerBody(base.Body) != normalizedTriggerBody(current.Body)
+}
+
+func normalizedTriggerBody(body string) string {
+	trimmed := strings.TrimRight(strings.TrimSpace(body), "; \t\r\n")
+	if match := blockBodyPattern.FindStringSubmatch(trimmed); match != nil {
+		trimmed = strings.TrimRight(strings.TrimSpace(match[1]), "; \t\r\n")
+	}
+	return normalizedStatement(trimmed)
+}
+
+func mysqlTriggerBody(body string) string {
+	trimmed := strings.TrimRight(strings.TrimSpace(body), "; \t\r\n")
+	if blockBodyPattern.MatchString(trimmed) {
+		return trimmed
+	}
+	return "BEGIN\n  " + trimmed + ";\nEND"
 }
 
 func normalizedRuleText(value string) string {

@@ -8,12 +8,12 @@ import (
 )
 
 const (
-	nameLabelType      = "name-label"
-	notePrefix         = "note_"
-	noteLineHeight     = 16
-	notePadding        = 24
-	noteDefaultWidth   = 200
-	textboxFontSize    = "9"
+	nameLabelType    = "name-label"
+	notePrefix       = "note_"
+	noteLineHeight   = 16
+	notePadding      = 24
+	noteDefaultWidth = 200
+	textboxFontSize  = "9"
 )
 
 type dbmLabel struct {

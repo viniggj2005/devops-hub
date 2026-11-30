@@ -1,16 +1,22 @@
 import React from 'react';
 import IssueList from '../components/IssueList';
 import { CircleCheck, Repeat } from 'lucide-react';
-import { primaryButton } from '../../components/FormStyles';
+import { primaryButton, sectionTitle, segmentButton } from '../../components/FormStyles';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { Modal } from '../../../shared/components/modals/Modal';
 import type { LynxDialect, ConversionResult } from '../../../../interfaces/LynxModelerInterfaces';
+
+const dialectOrder: LynxDialect[] = ['postgres', 'oracle', 'mysql'];
+
+export const conversionTargets = (from: LynxDialect) =>
+  dialectOrder.filter((dialect) => dialect !== from);
 
 interface ConvertDialectModalProps {
   from: LynxDialect;
   onClose: () => void;
   onApply: () => void;
   preview: ConversionResult | null;
+  onSelectTarget: (dialect: LynxDialect) => void;
 }
 
 const ConvertDialectModal: React.FC<ConvertDialectModalProps> = ({
@@ -18,6 +24,7 @@ const ConvertDialectModal: React.FC<ConvertDialectModalProps> = ({
   preview,
   onClose,
   onApply,
+  onSelectTarget,
 }) => {
   const { dictionary, formatMessage } = useTranslation();
   const convertTexts = dictionary.lynxmodeler.convert;
@@ -38,6 +45,20 @@ const ConvertDialectModal: React.FC<ConvertDialectModalProps> = ({
     >
       {preview && (
         <div className="space-y-4">
+          <div className="space-y-1.5">
+            <p className={sectionTitle}>{convertTexts.target}</p>
+            <div className="flex gap-0.5 p-0.5 rounded-lg bg-gray-100 dark:bg-white/5">
+              {conversionTargets(from).map((dialect) => (
+                <button
+                  key={dialect}
+                  className={segmentButton(preview.model.dialect === dialect)}
+                  onClick={() => preview.model.dialect !== dialect && onSelectTarget(dialect)}
+                >
+                  {dialectNames[dialect]}
+                </button>
+              ))}
+            </div>
+          </div>
           <p className="text-sm text-gray-600 dark:text-zinc-300">
             {formatMessage(convertTexts.description, {
               from: dialectNames[from],

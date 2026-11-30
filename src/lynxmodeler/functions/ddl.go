@@ -11,6 +11,7 @@ import (
 const actionNone = "NO ACTION"
 
 type ddlWriter struct {
+	types      []lynxmodelerDtos.UserTypeDto
 	dialect    *Dialect
 	statements []string
 }
@@ -72,6 +73,9 @@ func (writer *ddlWriter) constraintPrefix(name string) string {
 }
 
 func (writer *ddlWriter) columnDefinition(column lynxmodelerDtos.ColumnDto) string {
+	if writer.dialect == mysqlDialect {
+		return writer.mysqlColumnDefinitionIn(writer.types, column)
+	}
 	columnType := writer.dialect.DefinitionType(column)
 	parts := []string{writer.dialect.QuoteIdentifier(column.Name), columnType}
 	if column.Identity {
@@ -104,10 +108,17 @@ func (writer *ddlWriter) createTable(table *lynxmodelerDtos.TableDto) {
 		}
 	}
 	tableName := writer.dialect.QualifiedName(table.Schema, table.Name)
-	writer.add("CREATE TABLE " + tableName + " (\n  " + strings.Join(lines, ",\n  ") + "\n)")
+	statement := "CREATE TABLE " + tableName + " (\n  " + strings.Join(lines, ",\n  ") + "\n)"
+	if writer.dialect == mysqlDialect && table.Comment != "" {
+		statement += " COMMENT = " + mysqlLiteral(table.Comment)
+	}
+	writer.add(statement)
 }
 
 func (writer *ddlWriter) comments(table *lynxmodelerDtos.TableDto) {
+	if writer.dialect == mysqlDialect {
+		return
+	}
 	tableName := writer.dialect.QualifiedName(table.Schema, table.Name)
 	if table.Comment != "" {
 		writer.add("COMMENT ON TABLE " + tableName + " IS " + sqlLiteral(table.Comment))
@@ -121,6 +132,10 @@ func (writer *ddlWriter) comments(table *lynxmodelerDtos.TableDto) {
 
 func (writer *ddlWriter) createIndex(table *lynxmodelerDtos.TableDto, index lynxmodelerDtos.IndexDto) {
 	if len(index.Columns) == 0 {
+		return
+	}
+	if writer.dialect == mysqlDialect {
+		writer.mysqlCreateIndex(table, index)
 		return
 	}
 	kind := "INDEX"
@@ -217,7 +232,7 @@ func (writer *ddlWriter) typeBody(userType lynxmodelerDtos.UserTypeDto) string {
 }
 
 func (writer *ddlWriter) createType(userType lynxmodelerDtos.UserTypeDto) {
-	if !writer.dialect.SupportsTypeKind(userType.Kind) {
+	if writer.dialect == mysqlDialect || !writer.dialect.SupportsTypeKind(userType.Kind) {
 		return
 	}
 	keyword := "CREATE TYPE "
@@ -291,7 +306,7 @@ func GenerateDdl(model lynxmodelerDtos.ModelDto) (string, error) {
 	if !supported {
 		return "", errUnsupportedDialect.With("dialect", model.Dialect)
 	}
-	writer := &ddlWriter{dialect: dialect}
+	writer := &ddlWriter{dialect: dialect, types: model.Types}
 	tables := tablesByID(model)
 
 	writer.statements = append(writer.statements, "-- LynxModeler · "+model.Name+" · "+dialect.name)
@@ -309,7 +324,7 @@ func GenerateDdl(model lynxmodelerDtos.ModelDto) (string, error) {
 		}
 	})
 
-	if len(model.Sequences) > 0 {
+	if len(model.Sequences) > 0 && dialect != mysqlDialect {
 		writer.section("Sequences")
 		for _, sequence := range model.Sequences {
 			writer.createSequence(sequence)

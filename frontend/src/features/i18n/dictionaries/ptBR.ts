@@ -559,7 +559,8 @@ export const ptBR = {
       emptyScript: 'Não há comandos para executar',
       connectionsUnavailable: 'As conexões do TalpaDB não estão disponíveis',
       connectionDialectMismatch: 'O modelo é {model}, mas a conexão escolhida é {connection}',
-      reverseUnsupported: 'A engenharia reversa está disponível apenas para PostgreSQL e Oracle (esta conexão é {engine})',
+      reverseUnsupported: 'A engenharia reversa está disponível apenas para PostgreSQL, Oracle e MySQL/MariaDB (esta conexão é {engine})',
+      mysqlNoDatabase: 'A conexão MySQL/MariaDB não tem um banco selecionado',
     },
   },
 };

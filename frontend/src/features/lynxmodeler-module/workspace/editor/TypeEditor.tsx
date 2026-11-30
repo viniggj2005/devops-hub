@@ -71,8 +71,8 @@ const TypeEditor: React.FC<TypeEditorProps> = ({ model, userType, change }) => {
         {
           id: generateId(),
           name: `field_${userType.attributes.length + 1}`,
-          dataType: model.dialect === 'postgres' ? 'text' : 'VARCHAR2',
-          length: model.dialect === 'postgres' ? null : 255,
+          dataType: model.dialect === 'oracle' ? 'VARCHAR2' : 'text',
+          length: model.dialect === 'oracle' ? 255 : null,
         },
       ],
     });

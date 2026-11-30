@@ -1,6 +1,7 @@
 export const lynxmodeler = {
   dialects: {
     oracle: 'Oracle',
+    mysql: 'MySQL / MariaDB',
     postgres: 'PostgreSQL',
   },
   navbar: {
@@ -33,6 +34,7 @@ export const lynxmodeler = {
     noFolder: 'Escolher ao salvar',
     postgresHint: 'Schemas, tipos nativos como jsonb e uuid, índices GIN/GiST.',
     oracleHint: 'Tipos NUMBER/VARCHAR2, colunas identity e índices bitmap.',
+    mysqlHint: 'Enums direto na coluna, AUTO_INCREMENT e índices FULLTEXT.',
   },
   workspace: {
     save: 'Salvar',
@@ -41,7 +43,7 @@ export const lynxmodeler = {
     saveAs: 'Salvar como…',
     close: 'Fechar modelo',
     addTable: 'Nova tabela',
-    convert: 'Converter para {dialect}',
+    convertDialect: 'Converter dialeto',
     ddl: 'DDL',
     diff: 'Diff',
     types: 'Tipos',
@@ -169,6 +171,8 @@ export const lynxmodeler = {
       postgresHint:
         'A função precisa existir no banco e retornar trigger; ela não é criada pelo modelo.',
       oracleHint: 'O corpo é o bloco PL/SQL executado pelo trigger (BEGIN … END;).',
+      mysqlHint:
+        'Um evento por trigger, sempre FOR EACH ROW. Use NEW e OLD no corpo (BEGIN … END).',
       forEach: { ROW: 'Linha', STATEMENT: 'Comando' },
       forEachHints: {
         ROW: 'FOR EACH ROW: executa uma vez por linha afetada',
@@ -261,6 +265,7 @@ export const lynxmodeler = {
     deleteTitle: 'Excluir tipo',
     deleteMessage: 'Excluir o tipo {name}? {count} coluna(s) ainda usam esse tipo.',
     oracleHint: 'O Oracle suporta apenas tipos de objeto (compostos).',
+    mysqlHint: 'No MySQL/MariaDB só existem enums, gravados direto na coluna como ENUM(...).',
   },
   schemas: {
     title: 'Schemas',
@@ -376,7 +381,7 @@ export const lynxmodeler = {
       duplicateTable: 'A tabela {table} está duplicada',
       tableWithoutColumns: 'A tabela {table} não tem colunas',
       tableWithoutPrimaryKey: 'A tabela {table} não tem chave primária',
-      arrayConverted: 'O array {type} virou CLOB',
+      arrayConverted: 'O array {type} virou {to}',
       typeConvertedWithLoss: '{from} virou {to}; confira se atende',
       typeNotConverted: 'O tipo {type} não tem equivalente conhecido e foi mantido',
       defaultNotConverted: 'O default {value} foi mantido como está; revise',
@@ -415,12 +420,31 @@ export const lynxmodeler = {
       foreignKeyOutsideScope:
         'A chave estrangeira {constraint} aponta para {table}, que está fora dos schemas lidos, e foi ignorada',
       indexSkipped: 'O índice {index} usa expressões e foi ignorado',
+      generatedColumn: 'A coluna {column} é gerada (GENERATED) e foi lida como coluna comum',
+      checksSkipped: 'Não foi possível ler os checks do banco: {error}',
+      arraysUnsupported: 'A coluna {column} é um array, que o MySQL/MariaDB não suporta',
+      autoIncrementNotKey:
+        'A coluna AUTO_INCREMENT {column} precisa ser a primeira coluna de uma chave ou índice',
+      multipleAutoIncrement: 'A tabela {table} tem mais de uma coluna AUTO_INCREMENT',
+      triggerSingleEvent:
+        'O trigger {name} tem mais de um evento; no MySQL/MariaDB é um evento por trigger',
+      triggerStatementUnsupported:
+        'O trigger {name} usa FOR EACH STATEMENT, que o MySQL/MariaDB não suporta',
+      triggerConditionUnsupported:
+        'O trigger {name} tem condição WHEN; no MySQL/MariaDB use um IF dentro do corpo',
+      triggerColumnsUnsupported:
+        'O trigger {name} lista colunas (UPDATE OF), que o MySQL/MariaDB não suporta',
+      sequencesUnsupported: 'O modelo tem sequences, que não existem neste dialeto',
+      schemasMerged: 'Os schemas {schemas} foram unificados no banco da conexão',
+      sequenceRemoved: 'A sequence {name} não existe no dialeto de destino e foi removida',
+      constraintRenamed:
+        'A restrição {from} foi renomeada para {to}, porque o nome se repetia no banco',
       triggerNameRequired: 'Existe um trigger sem nome',
       triggerEventsRequired: 'O trigger {name} não tem eventos',
       triggerFunctionRequired: 'O trigger {name} está sem função',
       triggerBodyRequired: 'O trigger {name} está sem corpo PL/SQL',
       triggerInsteadOfTable: 'O trigger {name} usa INSTEAD OF, que só vale para views',
-      triggerTruncateUnsupported: 'O trigger {name} usa TRUNCATE, que o Oracle não suporta',
+      triggerTruncateUnsupported: 'O trigger {name} usa TRUNCATE, que este dialeto não suporta',
       triggerTruncatePerRow: 'O trigger {name} usa TRUNCATE, que exige FOR EACH STATEMENT',
       triggerConditionPerStatement: 'O trigger {name} tem condição WHEN, que exige FOR EACH ROW',
       triggerColumnsWithoutUpdate: 'O trigger {name} lista colunas, mas não tem o evento UPDATE',
@@ -526,6 +550,7 @@ export const lynxmodeler = {
   },
   convert: {
     title: 'Converter dialeto',
+    target: 'Converter para',
     apply: 'Converter',
     description:
       'O modelo será convertido de {from} para {to}. Você pode desfazer depois com Ctrl+Z.',

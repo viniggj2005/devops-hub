@@ -127,10 +127,13 @@ func TestImportPgModelerTypesAndRelationshipDetails(test *testing.T) {
 			test.Errorf("unexpected validation issue %+v", issue)
 		}
 	}
-	oracleModel, _, _ := ConvertModel(model, lynxmodelerDtos.DialectOracle)
+	oracleModel, conversionIssues, _ := ConvertModel(model, lynxmodelerDtos.DialectOracle)
+	if !hasIssue(conversionIssues, "constraintRenamed") {
+		test.Error("Oracle constraint names are unique per schema, so the repeated forms_fk must be renamed and reported")
+	}
 	oracleModel.Types = nil
 	oracleIssues, _ := ValidateModel(oracleModel)
-	if !hasIssue(oracleIssues, "duplicateObjectName") {
-		test.Error("Oracle constraint names are unique per schema, so the repeated forms_fk must be reported")
+	if hasIssue(oracleIssues, "duplicateObjectName") {
+		test.Errorf("the converted model must not keep repeated constraint names: %+v", oracleIssues)
 	}
 }

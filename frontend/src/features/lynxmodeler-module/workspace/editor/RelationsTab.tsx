@@ -21,10 +21,15 @@ import type {
 
 export const deleteActions: Record<LynxDialect, string[]> = {
   oracle: ['', 'CASCADE', 'SET NULL'],
+  mysql: ['', 'NO ACTION', 'RESTRICT', 'CASCADE', 'SET NULL'],
   postgres: ['', 'NO ACTION', 'RESTRICT', 'CASCADE', 'SET NULL', 'SET DEFAULT'],
 };
 
-export const updateActions = ['', 'NO ACTION', 'RESTRICT', 'CASCADE', 'SET NULL', 'SET DEFAULT'];
+export const updateActions: Record<LynxDialect, string[]> = {
+  oracle: [],
+  mysql: ['', 'NO ACTION', 'RESTRICT', 'CASCADE', 'SET NULL'],
+  postgres: ['', 'NO ACTION', 'RESTRICT', 'CASCADE', 'SET NULL', 'SET DEFAULT'],
+};
 
 const relationKinds: RelationKind[] = ['oneToMany', 'oneToOne', 'manyToMany'];
 
@@ -182,7 +187,7 @@ const RelationsTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
                     </option>
                   ))}
                 </select>
-                {model.dialect === 'postgres' && (
+                {updateActions[model.dialect].length > 0 && (
                   <>
                     <span className="shrink-0 ml-2">{editorTexts.onUpdate}</span>
                     <select
@@ -194,7 +199,7 @@ const RelationsTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
                         })
                       }
                     >
-                      {updateActions.map((action) => (
+                      {updateActions[model.dialect].map((action) => (
                         <option key={action} value={action}>
                           {actionLabel(action)}
                         </option>
