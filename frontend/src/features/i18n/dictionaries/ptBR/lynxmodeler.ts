@@ -156,6 +156,33 @@ export const lynxmodeler = {
     noColumns: 'Nenhuma coluna.',
     noItems: 'Nenhum item.',
     columnsHint: 'Colunas separadas por vírgula; expressões são aceitas em índices.',
+    defaultHint: 'Default: digite livremente ou escolha uma sugestão',
+    deferral: {
+      label: 'Verificação',
+      hint: 'Quando a restrição é verificada: na hora ou no fim da transação',
+      none: 'Na hora (NOT DEFERRABLE)',
+      immediate: 'Adiável, na hora (DEFERRABLE)',
+      deferred: 'No fim da transação (INITIALLY DEFERRED)',
+    },
+    exclude: {
+      title: 'Exclusões (EXCLUDE)',
+      add: 'Adicionar exclusão',
+      hint: 'Impede que duas linhas combinem em todos os elementos, ex.: mesma sala com períodos sobrepostos (sala WITH =, periodo WITH &&). Usar = com GiST exige a extensão btree_gist.',
+      elements: 'Elementos',
+      expression: 'Coluna ou expressão',
+      addElement: 'Adicionar elemento',
+      where: 'WHERE (opcional)',
+    },
+    index: {
+      columnsMode: 'Colunas',
+      columnsModeHint: 'Montar o índice a partir das colunas, método e condição',
+      sqlModeHint: 'Escrever o CREATE INDEX completo à mão',
+      definition: 'CREATE INDEX completo',
+      definitionHint: 'Usado exatamente como está no DDL, no diff e na aplicação no banco.',
+      where: 'WHERE (índice parcial)',
+      wherePlaceholder: "status = 'pending'",
+      preview: 'SQL gerado',
+    },
     trigger: {
       add: 'Adicionar trigger',
       timing: 'Momento',
@@ -173,6 +200,13 @@ export const lynxmodeler = {
       oracleHint: 'O corpo é o bloco PL/SQL executado pelo trigger (BEGIN … END;).',
       mysqlHint:
         'Um evento por trigger, sempre FOR EACH ROW. Use NEW e OLD no corpo (BEGIN … END).',
+      constraintHint:
+        'Constraint trigger: roda depois da linha e pode ser adiado para o fim da transação',
+      referencedTableHint: 'Tabela referenciada (FROM), opcional',
+      noReferencedTable: 'Sem FROM',
+      transitionTables: 'Transition tables (REFERENCING)',
+      transitionHint:
+        'Dão acesso a todas as linhas afetadas pelo comando; exigem AFTER e um único evento',
       forEach: { ROW: 'Linha', STATEMENT: 'Comando' },
       forEachHints: {
         ROW: 'FOR EACH ROW: executa uma vez por linha afetada',
@@ -312,6 +346,7 @@ export const lynxmodeler = {
       foreignKey: 'Chave estrangeira',
       trigger: 'Trigger',
       rule: 'Rule',
+      exclude: 'Exclusão',
     },
     properties: {
       enum: 'enum',
@@ -420,6 +455,27 @@ export const lynxmodeler = {
       foreignKeyOutsideScope:
         'A chave estrangeira {constraint} aponta para {table}, que está fora dos schemas lidos, e foi ignorada',
       indexSkipped: 'O índice {index} usa expressões e foi ignorado',
+      deferrableUnsupported:
+        'A restrição {constraint} é adiável (DEFERRABLE), o que este dialeto não suporta',
+      matchUnsupported:
+        'A chave estrangeira {constraint} usa MATCH FULL, que só o PostgreSQL suporta',
+      excludeUnsupported: 'A exclusão {constraint} só existe no PostgreSQL',
+      excludeElementsRequired: 'A exclusão {constraint} precisa de elementos com coluna e operador',
+      constraintTriggerShape: 'O constraint trigger {name} precisa ser AFTER e FOR EACH ROW',
+      triggerReferencedTableMissing: 'O trigger {name} referencia (FROM) uma tabela que não existe',
+      transitionTablesTiming:
+        'O trigger {name} usa transition tables, que exigem AFTER e não valem em constraint trigger',
+      transitionTablesEvents:
+        'As transition tables do trigger {name} exigem um único evento, sem UPDATE OF; OLD vale para UPDATE/DELETE e NEW para INSERT/UPDATE',
+      excludeRemoved: 'A exclusão {constraint} não existe no dialeto de destino e foi removida',
+      deferrableRemoved: 'A restrição {constraint} deixou de ser adiável (DEFERRABLE)',
+      matchRemoved: 'MATCH FULL foi removido da chave estrangeira {constraint}',
+      lengthIgnored: 'O tipo {type} não aceita tamanho; o tamanho informado é ignorado no SQL',
+      enumDefaultUnquoted: "O default {value} precisa de aspas: use '{value}'",
+      partialIndexUnsupported: 'O índice {index} tem WHERE, que só o PostgreSQL suporta',
+      indexDefinitionName:
+        'O SQL do índice {index} não cita o nome {index}; o diff pode não encontrá-lo',
+      indexWithoutColumns: 'O índice {index} não tem colunas e será ignorado',
       generatedColumn: 'A coluna {column} é gerada (GENERATED) e foi lida como coluna comum',
       checksSkipped: 'Não foi possível ler os checks do banco: {error}',
       arraysUnsupported: 'A coluna {column} é um array, que o MySQL/MariaDB não suporta',
@@ -470,6 +526,8 @@ export const lynxmodeler = {
   },
   foreignKey: {
     title: 'Propriedades da relação',
+    match: 'MATCH',
+    matchHint: 'FULL exige que todas as colunas da chave sejam nulas ou todas preenchidas',
     name: 'Nome',
     nameTaken: 'Já existe uma chave estrangeira com esse nome',
     referenceTable: 'Tabela referenciada',

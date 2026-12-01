@@ -44,6 +44,7 @@ export const esES: Dictionary = {
       panelLayout: 'Diseño de paneles',
       themeProfiles: 'Perfiles de tema',
       octohubColors: 'Colores de OctoHub',
+      lynxModelerColors: 'Colores de LynxModeler',
       sqlEditorTheme: 'Editor SQL (TalpaDB)',
       terminalTheme: 'Terminal (FerretShell)',
     },

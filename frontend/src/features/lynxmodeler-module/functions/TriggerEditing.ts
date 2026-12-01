@@ -94,3 +94,13 @@ export const splitSqlCommands = (script: string): string[] => {
 
 export const joinSqlCommands = (commands: string[]) =>
   commands.length ? `${commands.join(';\n')};` : '';
+
+export const functionSuggestions = (model: LynxModel): string[] => {
+  const preserved = model.preserved
+    .filter((object) => object.kind === 'function')
+    .map((object) => (object.schema ? `${object.schema}.${object.name}` : object.name));
+  const used = model.tables.flatMap((table) =>
+    table.triggers.map((trigger) => trigger.function ?? '').filter(Boolean)
+  );
+  return [...new Set([...preserved, ...used])].sort();
+};

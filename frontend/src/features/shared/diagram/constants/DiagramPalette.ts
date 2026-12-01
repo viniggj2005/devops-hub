@@ -26,6 +26,9 @@ export interface BadgeColors {
 
 export interface DiagramPalette {
   dot: string;
+  labelFill: string;
+  labelText: string;
+  labelBorder: string;
   node: string;
   text: string;
   edge: string;
@@ -68,8 +71,38 @@ const accentTones: Record<AccentFamily, Record<'light' | 'dark', AccentTones>> =
   },
 };
 
+const labelColors = {
+  labelFill: noteColors.yellow.fill,
+  labelText: noteColors.yellow.text,
+  labelBorder: noteColors.yellow.border,
+};
+
+export const relationColorOptions: { key: RelationColorKey; value: string }[] = [
+  { key: 'red', value: '#ef4444' },
+  { key: 'orange', value: '#f97316' },
+  { key: 'yellow', value: '#eab308' },
+  { key: 'green', value: '#22c55e' },
+  { key: 'teal', value: '#14b8a6' },
+  { key: 'blue', value: '#3b82f6' },
+  { key: 'purple', value: '#8b5cf6' },
+  { key: 'pink', value: '#ec4899' },
+  { key: 'gray', value: '#64748b' },
+];
+
+export type RelationColorKey =
+  | 'red'
+  | 'gray'
+  | 'pink'
+  | 'teal'
+  | 'blue'
+  | 'green'
+  | 'orange'
+  | 'yellow'
+  | 'purple';
+
 const neutralPalettes: Record<'light' | 'dark', Omit<DiagramPalette, keyof AccentTones>> = {
   light: {
+    ...labelColors,
     dot: '#d4d4d8',
     node: '#ffffff',
     text: '#18181b',
@@ -85,6 +118,7 @@ const neutralPalettes: Record<'light' | 'dark', Omit<DiagramPalette, keyof Accen
     },
   },
   dark: {
+    ...labelColors,
     dot: '#3f3f46',
     node: '#18181b',
     text: '#e4e4e7',

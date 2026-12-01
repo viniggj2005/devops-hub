@@ -3,6 +3,8 @@ import * as LynxModelerApi from '../../../../bindings/docker-manager-go/src/lynx
 import type {
   DdlResult,
   LynxModel,
+  ModelIndex,
+  ModelTable,
   DiffResult,
   ModelIssue,
   LynxDialect,
@@ -52,6 +54,20 @@ export const LynxModelerServices = {
 
   async generateDdl(token: string, model: LynxModel): Promise<DdlResult> {
     return (await LynxModelerApi.GenerateDdl(token, toModelDto(model))) as DdlResult;
+  },
+
+  async previewIndex(
+    token: string,
+    dialect: LynxDialect,
+    table: ModelTable,
+    index: ModelIndex
+  ): Promise<string> {
+    return LynxModelerApi.PreviewIndex(
+      token,
+      dialect,
+      lynxmodelerDtos.TableDto.createFrom(table),
+      lynxmodelerDtos.IndexDto.createFrom(index)
+    );
   },
 
   async convertModel(

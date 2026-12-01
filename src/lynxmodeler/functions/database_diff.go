@@ -182,7 +182,7 @@ func sameColumnSet(first []string, second []string) bool {
 func (aligner *databaseAligner) alignConstraints(database *lynxmodelerDtos.TableDto, model *lynxmodelerDtos.TableDto, tableIDs map[string]string) {
 	aligner.moveUniqueIndexes(database, model)
 	if database.PrimaryKey != nil && model.PrimaryKey != nil && sameColumnSet(database.PrimaryKey.Columns, model.PrimaryKey.Columns) {
-		database.PrimaryKey = &lynxmodelerDtos.PrimaryKeyDto{Name: model.PrimaryKey.Name, Columns: model.PrimaryKey.Columns}
+		database.PrimaryKey.Name, database.PrimaryKey.Columns = model.PrimaryKey.Name, model.PrimaryKey.Columns
 	} else if database.PrimaryKey != nil && (model.PrimaryKey == nil || len(model.PrimaryKey.Columns) == 0) && aligner.keepOnly {
 		database.PrimaryKey = nil
 	}
@@ -193,7 +193,7 @@ func (aligner *databaseAligner) alignConstraints(database *lynxmodelerDtos.Table
 		for _, candidate := range model.Uniques {
 			if strings.EqualFold(candidate.Name, unique.Name) || sameColumnSet(candidate.Columns, unique.Columns) {
 				if sameColumnSet(candidate.Columns, unique.Columns) {
-					unique = candidate
+					unique.Name, unique.Columns = candidate.Name, candidate.Columns
 				}
 				matched = true
 				break
@@ -212,7 +212,7 @@ func (aligner *databaseAligner) alignConstraints(database *lynxmodelerDtos.Table
 			sameExpression := aligner.sameExpression(check.Expression, candidate.Expression)
 			if strings.EqualFold(candidate.Name, check.Name) || sameExpression {
 				if sameExpression {
-					check = candidate
+					check.Name, check.Expression = candidate.Name, candidate.Expression
 				}
 				matched = true
 				break
@@ -223,6 +223,27 @@ func (aligner *databaseAligner) alignConstraints(database *lynxmodelerDtos.Table
 		}
 	}
 	database.Checks = checks
+
+	excludes := make([]lynxmodelerDtos.ExcludeConstraintDto, 0, len(database.Excludes))
+	for _, exclude := range database.Excludes {
+		matched := false
+		for _, candidate := range model.Excludes {
+			sameShape := comparableExclude(candidate) == comparableExclude(exclude)
+			if strings.EqualFold(candidate.Name, exclude.Name) || sameShape {
+				if sameShape {
+					comment := exclude.Comment
+					exclude = candidate
+					exclude.Comment = comment
+				}
+				matched = true
+				break
+			}
+		}
+		if matched || !aligner.keepOnly {
+			excludes = append(excludes, exclude)
+		}
+	}
+	database.Excludes = excludes
 
 	foreignKeys := make([]lynxmodelerDtos.ForeignKeyDto, 0, len(database.ForeignKeys))
 	for _, foreignKey := range database.ForeignKeys {
@@ -265,6 +286,13 @@ func (aligner *databaseAligner) alignConstraints(database *lynxmodelerDtos.Table
 	for _, index := range database.Indexes {
 		matched := false
 		for _, candidate := range model.Indexes {
+			if indexDefinition(candidate) != "" && strings.EqualFold(candidate.Name, index.Name) {
+				if sameIndexDefinition(index.CatalogDefinition, candidate.Definition) {
+					index = candidate
+				}
+				matched = true
+				break
+			}
 			sameShape := candidate.Unique == index.Unique && sameColumnSet(candidate.Columns, index.Columns)
 			if strings.EqualFold(candidate.Name, index.Name) || sameShape {
 				if sameShape {
@@ -273,6 +301,9 @@ func (aligner *databaseAligner) alignConstraints(database *lynxmodelerDtos.Table
 				}
 				if equivalentIndexMethod(index.Method, candidate.Method) {
 					index.Method = candidate.Method
+				}
+				if normalizedExpression(index.Where) == normalizedExpression(candidate.Where) {
+					index.Where = candidate.Where
 				}
 				matched = true
 				break
@@ -407,6 +438,7 @@ func (aligner *databaseAligner) alignSequences(database []lynxmodelerDtos.Sequen
 
 func AlignDatabaseModel(database lynxmodelerDtos.ModelDto, current lynxmodelerDtos.ModelDto, options lynxmodelerDtos.DatabaseDiffOptionsDto) lynxmodelerDtos.ModelDto {
 	aligned := cloneModel(database)
+	restoreCatalogDefinitions(&aligned, database)
 	NormalizeModel(&aligned)
 	NormalizeModel(&current)
 	if current.Dialect == lynxmodelerDtos.DialectMysql {

@@ -44,6 +44,7 @@ export const enUS: Dictionary = {
       panelLayout: 'Panel layout',
       themeProfiles: 'Theme profiles',
       octohubColors: 'OctoHub colors',
+      lynxModelerColors: 'LynxModeler colors',
       sqlEditorTheme: 'SQL editor (TalpaDB)',
       terminalTheme: 'Terminal (FerretShell)',
     },

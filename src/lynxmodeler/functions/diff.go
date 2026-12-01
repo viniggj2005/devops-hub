@@ -19,6 +19,7 @@ const (
 	objectType       = "type"
 	objectRule       = "rule"
 	objectIndex      = "index"
+	objectExclude    = "exclude"
 	objectCheck      = "check"
 	objectTable      = "table"
 	objectTrigger    = "trigger"
@@ -134,7 +135,7 @@ func columnRenames(base *lynxmodelerDtos.TableDto, current *lynxmodelerDtos.Tabl
 
 func newMigrationWriter(dialect *Dialect, base lynxmodelerDtos.ModelDto, current lynxmodelerDtos.ModelDto) *migrationWriter {
 	writer := &migrationWriter{
-		ddlWriter:   &ddlWriter{dialect: dialect, types: current.Types},
+		ddlWriter:   &ddlWriter{dialect: dialect, types: current.Types, tables: tablesByID(current)},
 		base:        base,
 		issues:      []lynxmodelerDtos.IssueDto{},
 		current:     current,
@@ -488,11 +489,16 @@ func (writer *migrationWriter) foreignKeyChanged(pair tablePair, base lynxmodele
 		!sameNames(translateNames(base.Columns, pair.renames), current.Columns) ||
 		!sameNames(translateNames(base.ReferencedColumns, referencedRenames), current.ReferencedColumns) ||
 		normalizedAction(base.OnDelete) != normalizedAction(current.OnDelete) ||
-		normalizedAction(base.OnUpdate) != normalizedAction(current.OnUpdate)
+		normalizedAction(base.OnUpdate) != normalizedAction(current.OnUpdate) ||
+		base.Match != current.Match ||
+		base.Deferrable != current.Deferrable ||
+		base.InitiallyDeferred != current.InitiallyDeferred
 }
 
 func indexChanged(pair tablePair, base lynxmodelerDtos.IndexDto, current lynxmodelerDtos.IndexDto) bool {
-	return base.Unique != current.Unique ||
+	return normalizedStatement(indexDefinition(base)) != normalizedStatement(indexDefinition(current)) ||
+		normalizedExpression(base.Where) != normalizedExpression(current.Where) ||
+		base.Unique != current.Unique ||
 		!strings.EqualFold(strings.TrimSpace(base.Method), strings.TrimSpace(current.Method)) ||
 		!sameNames(translateNames(base.Columns, pair.renames), current.Columns)
 }
@@ -599,7 +605,10 @@ func primaryKeyChanged(pair tablePair) bool {
 	if baseEmpty || currentEmpty {
 		return baseEmpty != currentEmpty
 	}
-	return !strings.EqualFold(base.Name, current.Name) || !sameNames(translateNames(base.Columns, pair.renames), current.Columns)
+	return !strings.EqualFold(base.Name, current.Name) ||
+		!sameNames(translateNames(base.Columns, pair.renames), current.Columns) ||
+		base.Deferrable != current.Deferrable ||
+		base.InitiallyDeferred != current.InitiallyDeferred
 }
 
 func (writer *migrationWriter) dropUnique(table *lynxmodelerDtos.TableDto, name string) {
@@ -625,7 +634,7 @@ func (writer *migrationWriter) dropTableConstraints() {
 			if !survives {
 				writer.record(diffRemoved, objectUnique, tableDisplayName(pair.current)+"."+base.Name, "", "", "")
 				writer.dropUnique(pair.base, base.Name)
-			} else if !sameNames(translateNames(base.Columns, pair.renames), current.Columns) {
+			} else if uniqueChanged(pair, base, current) {
 				writer.dropUnique(pair.base, base.Name)
 			}
 		}
@@ -638,6 +647,9 @@ func (writer *migrationWriter) dropTableConstraints() {
 			} else if strings.TrimSpace(base.Expression) != strings.TrimSpace(current.Expression) {
 				writer.dropConstraint(pair.base, base.Name)
 			}
+		}
+		if writer.dialect == postgresDialect {
+			writer.dropExcludes(pair)
 		}
 	}
 }
@@ -813,19 +825,27 @@ func (writer *migrationWriter) addTableConstraints() {
 				from = strings.Join(pair.base.PrimaryKey.Columns, ", ")
 			}
 			writer.recordConstraint(existed, objectPrimaryKey, tableDisplayName(table)+"."+table.PrimaryKey.Name, "columns", from, strings.Join(table.PrimaryKey.Columns, ", "))
-			writer.add(writer.alterTable(table) + " ADD " + writer.constraintPrefix(table.PrimaryKey.Name) + "PRIMARY KEY (" + writer.quotedList(table.PrimaryKey.Columns) + ")")
+			writer.add(writer.alterTable(table) + " ADD " + writer.constraintPrefix(table.PrimaryKey.Name) + "PRIMARY KEY (" + writer.quotedList(table.PrimaryKey.Columns) + ")" +
+				writer.deferrableClause(table.PrimaryKey.Deferrable, table.PrimaryKey.InitiallyDeferred))
+			if table.PrimaryKey.Comment != "" {
+				writer.constraintComment(table, table.PrimaryKey.Name, table.PrimaryKey.Comment)
+			}
 		} else if primaryKeyChanged(pair) {
 			writer.record(diffRemoved, objectPrimaryKey, tableDisplayName(table)+"."+pair.base.PrimaryKey.Name, "", "", "")
 		}
 		baseUniques := uniquesByName(pair.base.Uniques)
 		for _, unique := range table.Uniques {
 			base, existed := baseUniques[strings.ToLower(unique.Name)]
-			changed := existed && !sameNames(translateNames(base.Columns, pair.renames), unique.Columns)
+			changed := existed && uniqueChanged(pair, base, unique)
 			if (existed && !changed) || len(unique.Columns) == 0 {
 				continue
 			}
 			writer.recordConstraint(existed, objectUnique, tableDisplayName(table)+"."+unique.Name, "columns", strings.Join(base.Columns, ", "), strings.Join(unique.Columns, ", "))
-			writer.add(writer.alterTable(table) + " ADD " + writer.constraintPrefix(unique.Name) + "UNIQUE (" + writer.quotedList(unique.Columns) + ")")
+			writer.add(writer.alterTable(table) + " ADD " + writer.constraintPrefix(unique.Name) + "UNIQUE (" + writer.quotedList(unique.Columns) + ")" +
+				writer.deferrableClause(unique.Deferrable, unique.InitiallyDeferred))
+			if unique.Comment != "" {
+				writer.constraintComment(table, unique.Name, unique.Comment)
+			}
 		}
 		baseChecks := checksByName(pair.base.Checks)
 		for _, check := range table.Checks {
@@ -837,7 +857,19 @@ func (writer *migrationWriter) addTableConstraints() {
 			}
 			writer.recordConstraint(existed, objectCheck, tableDisplayName(table)+"."+check.Name, "expression", strings.TrimSpace(base.Expression), expression)
 			writer.add(writer.alterTable(table) + " ADD " + writer.constraintPrefix(check.Name) + "CHECK (" + expression + ")")
+			if check.Comment != "" {
+				writer.constraintComment(table, check.Name, check.Comment)
+			}
 		}
+		if writer.dialect == postgresDialect {
+			writer.addExcludes(pair)
+		}
+	}
+}
+
+func (writer *migrationWriter) diffComments() {
+	for _, pair := range writer.pairs {
+		writer.diffConstraintComments(pair)
 	}
 }
 
@@ -883,7 +915,7 @@ func (writer *migrationWriter) createIndexes() {
 			if existed && !indexChanged(pair, base, index) {
 				continue
 			}
-			writer.recordConstraint(existed, objectIndex, tableDisplayName(pair.current)+"."+index.Name, "columns", strings.Join(base.Columns, ", "), strings.Join(index.Columns, ", "))
+			writer.recordConstraint(existed, objectIndex, tableDisplayName(pair.current)+"."+index.Name, "columns", indexSummary(base), indexSummary(index))
 			writer.createIndex(pair.current, index)
 		}
 	}
@@ -922,6 +954,7 @@ func DiffModels(base lynxmodelerDtos.ModelDto, current lynxmodelerDtos.ModelDto)
 	writer.optionalSection("Constraints", writer.addTableConstraints)
 	writer.optionalSection("Foreign keys", writer.addForeignKeys)
 	writer.optionalSection("Indexes", writer.createIndexes)
+	writer.optionalSection("Constraint comments", writer.diffComments)
 	writer.optionalSection("Triggers", writer.createTriggers)
 	writer.optionalSection("Rules", writer.createRules)
 	writer.optionalSection("Drop types", writer.dropRemovedTypes)

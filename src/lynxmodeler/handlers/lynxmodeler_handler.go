@@ -304,6 +304,13 @@ func (handlerStruct *LynxModelerHandlerStruct) GenerateDdl(token string, model l
 	return &lynxmodelerDtos.DdlResultDto{Sql: sql, Issues: issues}, nil
 }
 
+func (handlerStruct *LynxModelerHandlerStruct) PreviewIndex(token string, dialect string, table lynxmodelerDtos.TableDto, index lynxmodelerDtos.IndexDto) (string, error) {
+	if _, err := handlerStruct.authenticate(token); err != nil {
+		return "", err
+	}
+	return lynxmodelerFunctions.IndexStatement(dialect, table, index)
+}
+
 func (handlerStruct *LynxModelerHandlerStruct) ConvertModel(token string, model lynxmodelerDtos.ModelDto, dialect string) (*lynxmodelerDtos.ConversionResultDto, error) {
 	if _, err := handlerStruct.authenticate(token); err != nil {
 		return nil, err

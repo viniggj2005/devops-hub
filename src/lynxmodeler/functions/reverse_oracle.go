@@ -32,7 +32,7 @@ const oracleConstraintsQuery = `SELECT c.table_name, c.constraint_name, c.constr
        rc.owner, rc.table_name,
        (SELECT LISTAGG(rcc.column_name, CHR(10)) WITHIN GROUP (ORDER BY rcc.position)
           FROM all_cons_columns rcc WHERE rcc.owner = rc.owner AND rcc.constraint_name = rc.constraint_name),
-       c.search_condition
+       c.search_condition, c.deferrable, c.deferred
 FROM all_constraints c
 LEFT JOIN all_constraints rc ON rc.owner = c.r_owner AND rc.constraint_name = c.r_constraint_name
 WHERE c.owner = :1 AND c.constraint_type IN ('P', 'U', 'R', 'C')
@@ -208,11 +208,13 @@ func reverseOracleConstraints(ctx context.Context, db CatalogQuerier, args []any
 	backingIndexes := map[string]bool{}
 	err := scanEach(ctx, db, oracleConstraintsQuery, args, func(rows *sql.Rows) error {
 		var tableName, name, kind string
-		var deleteRule, indexName, columns, targetOwner, targetTable, targetColumns, condition sql.NullString
+		var deleteRule, indexName, columns, targetOwner, targetTable, targetColumns, condition, deferrable, deferred sql.NullString
 		if err := rows.Scan(&tableName, &name, &kind, &deleteRule, &indexName, &columns, &targetOwner, &targetTable,
-			&targetColumns, &condition); err != nil {
+			&targetColumns, &condition, &deferrable, &deferred); err != nil {
 			return err
 		}
+		isDeferrable := strings.EqualFold(deferrable.String, "DEFERRABLE")
+		isDeferred := isDeferrable && strings.EqualFold(deferred.String, "DEFERRED")
 		table := result.table("", tableName)
 		if table == nil {
 			return nil
@@ -222,9 +224,9 @@ func reverseOracleConstraints(ctx context.Context, db CatalogQuerier, args []any
 		}
 		switch kind {
 		case "P":
-			table.PrimaryKey = &lynxmodelerDtos.PrimaryKeyDto{Name: name, Columns: splitLines(columns.String)}
+			table.PrimaryKey = &lynxmodelerDtos.PrimaryKeyDto{Name: name, Columns: splitLines(columns.String), Deferrable: isDeferrable, InitiallyDeferred: isDeferred}
 		case "U":
-			table.Uniques = append(table.Uniques, lynxmodelerDtos.UniqueConstraintDto{Name: name, Columns: splitLines(columns.String)})
+			table.Uniques = append(table.Uniques, lynxmodelerDtos.UniqueConstraintDto{Name: name, Columns: splitLines(columns.String), Deferrable: isDeferrable, InitiallyDeferred: isDeferred})
 		case "C":
 			expression := strings.TrimSpace(condition.String)
 			if expression != "" && !isOracleNotNullCheck(expression) {
@@ -241,6 +243,8 @@ func reverseOracleConstraints(ctx context.Context, db CatalogQuerier, args []any
 				Name:              name,
 				Columns:           splitLines(columns.String),
 				OnDelete:          oracleReferentialActions[deleteRule.String],
+				Deferrable:        isDeferrable,
+				InitiallyDeferred: isDeferred,
 				ReferencedTableID: referenced.ID,
 				ReferencedColumns: splitLines(targetColumns.String),
 			})

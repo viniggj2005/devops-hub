@@ -32,6 +32,7 @@ export type DiffAction = 'added' | 'removed' | 'changed' | 'renamed';
 export type DiffObject =
   | 'rule'
   | 'type'
+  | 'exclude'
   | 'index'
   | 'check'
   | 'table'
@@ -64,25 +65,49 @@ export interface ModelColumn {
   defaultValue?: string;
 }
 
-export interface ModelPrimaryKey {
+export interface ConstraintDeferral {
+  deferrable?: boolean;
+  initiallyDeferred?: boolean;
+}
+
+export interface ModelPrimaryKey extends ConstraintDeferral {
   name: string;
+  comment?: string;
   columns: string[];
 }
 
-export interface ModelUniqueConstraint {
+export interface ModelUniqueConstraint extends ConstraintDeferral {
   name: string;
+  comment?: string;
   columns: string[];
 }
 
 export interface ModelCheckConstraint {
   name: string;
+  comment?: string;
   expression: string;
 }
 
-export interface ModelForeignKey {
+export interface ModelExcludeElement {
+  operator: string;
+  expression: string;
+}
+
+export interface ModelExcludeConstraint extends ConstraintDeferral {
   name: string;
+  where?: string;
+  method?: string;
+  comment?: string;
+  elements: ModelExcludeElement[];
+}
+
+export interface ModelForeignKey extends ConstraintDeferral {
+  name: string;
+  color?: string;
+  match?: string;
   label?: DiagramPoint | null;
   columns: string[];
+  comment?: string;
   onDelete?: string;
   onUpdate?: string;
   referencedTableId: string;
@@ -91,12 +116,14 @@ export interface ModelForeignKey {
 
 export interface ModelIndex {
   name: string;
+  where?: string;
   method?: string;
   unique: boolean;
   columns: string[];
+  definition?: string;
 }
 
-export interface ModelTrigger {
+export interface ModelTrigger extends ConstraintDeferral {
   name: string;
   body?: string;
   events: TriggerEvent[];
@@ -104,9 +131,13 @@ export interface ModelTrigger {
   forEach: TriggerForEach;
   columns: string[];
   comment?: string;
+  oldTable?: string;
+  newTable?: string;
   function?: string;
   arguments: string[];
   condition?: string;
+  constraint?: boolean;
+  referencedTableId?: string;
 }
 
 export interface ModelRule {
@@ -128,6 +159,7 @@ export interface ModelTable {
   indexes: ModelIndex[];
   triggers: ModelTrigger[];
   checks: ModelCheckConstraint[];
+  excludes: ModelExcludeConstraint[];
   uniques: ModelUniqueConstraint[];
   foreignKeys: ModelForeignKey[];
   primaryKey?: ModelPrimaryKey | null;

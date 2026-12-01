@@ -39,6 +39,9 @@ type dbmTrigger struct {
 	FiringType   string               `xml:"firing-type,attr"`
 	OldTableName string               `xml:"old-table-name,attr"`
 	NewTableName string               `xml:"new-table-name,attr"`
+	RefTable     string               `xml:"ref-table,attr"`
+	DeferType    string               `xml:"defer-type,attr"`
+	Deferrable   string               `xml:"deferrable,attr"`
 }
 
 type dbmRule struct {
@@ -51,8 +54,33 @@ type dbmRule struct {
 	Condition string `xml:"condition"`
 }
 
-func (trigger dbmTrigger) supported() bool {
-	return !isTrue(trigger.Constraint) && trigger.OldTableName == "" && trigger.NewTableName == ""
+func operatorName(signature string) string {
+	name := signatureArguments.ReplaceAllString(strings.TrimSpace(signature), "")
+	if dot := strings.LastIndex(name, "."); dot >= 0 && strings.Trim(name[:dot], "abcdefghijklmnopqrstuvwxyz_0123456789") == "" {
+		return name[dot+1:]
+	}
+	return name
+}
+
+func excludeFromDbm(constraint dbmConstraint, comment string, deferrable bool, initiallyDeferred bool) lynxmodelerDtos.ExcludeConstraintDto {
+	exclude := lynxmodelerDtos.ExcludeConstraintDto{
+		Name:              constraint.Name,
+		Where:             strings.TrimSpace(constraint.Expression),
+		Method:            constraint.IndexType,
+		Comment:           comment,
+		Elements:          []lynxmodelerDtos.ExcludeElementDto{},
+		Deferrable:        deferrable,
+		InitiallyDeferred: initiallyDeferred,
+	}
+	for _, element := range constraint.Elements {
+		expression := element.Column.Name
+		if expression == "" {
+			expression = strings.TrimSpace(element.Expression)
+		}
+		exclude.Elements = append(exclude.Elements, lynxmodelerDtos.ExcludeElementDto{Operator: operatorName(element.Operator.Signature), Expression: expression})
+	}
+	normalizeExclude(&exclude)
+	return exclude
 }
 
 func (importer *pgModelerImport) ownerTable(reference string, ownerTable string, objectName string) *lynxmodelerDtos.TableDto {
@@ -70,10 +98,6 @@ func (importer *pgModelerImport) ownerTable(reference string, ownerTable string,
 func (importer *pgModelerImport) addTrigger(trigger dbmTrigger, ownerTable string) {
 	table := importer.ownerTable(trigger.Table, ownerTable, trigger.Name)
 	if table == nil {
-		return
-	}
-	if !trigger.supported() {
-		importer.warn("triggerNotSupported", table.Name, map[string]string{"name": trigger.Name})
 		return
 	}
 	events := []string{}
@@ -100,6 +124,16 @@ func (importer *pgModelerImport) addTrigger(trigger dbmTrigger, ownerTable strin
 		Function:  signatureArguments.ReplaceAllString(strings.TrimSpace(trigger.Function.Signature), ""),
 		Arguments: splitNames(trigger.Arguments),
 		Condition: strings.TrimSpace(trigger.Condition),
+		OldTable:  trigger.OldTableName,
+		NewTable:  trigger.NewTableName,
+	}
+	if isTrue(trigger.Constraint) {
+		converted.Constraint = true
+		converted.Deferrable = isTrue(trigger.Deferrable)
+		converted.InitiallyDeferred = strings.EqualFold(strings.TrimSpace(trigger.DeferType), "INITIALLY DEFERRED")
+		if referenced, found := importer.tables[importer.qualified(trigger.RefTable)]; found && trigger.RefTable != "" {
+			converted.ReferencedTableID = referenced.ID
+		}
 	}
 	normalizeTrigger(&converted)
 	table.Triggers = append(table.Triggers, converted)
@@ -145,7 +179,7 @@ func (writer *pgModelerWriter) writeGenericSql(name string, definition string) {
 }
 
 func (writer *pgModelerWriter) writeTriggers() {
-	sqlWriter := &ddlWriter{dialect: postgresDialect}
+	sqlWriter := &ddlWriter{dialect: postgresDialect, tables: writer.tables}
 	for tableIndex := range writer.model.Tables {
 		table := &writer.model.Tables[tableIndex]
 		for _, trigger := range table.Triggers {
@@ -158,7 +192,7 @@ func (writer *pgModelerWriter) writeTriggers() {
 				continue
 			}
 			writer.line(0, "<trigger"+attribute("name", trigger.Name)+attribute("firing-type", trigger.Timing)+
-				attribute("per-line", strconv.FormatBool(trigger.ForEach == lynxmodelerDtos.TriggerForEachRow))+attribute("constraint", "false"))
+				attribute("per-line", strconv.FormatBool(trigger.ForEach == lynxmodelerDtos.TriggerForEachRow))+attribute("constraint", strconv.FormatBool(trigger.Constraint)))
 			eventFlags := attribute("ins-event", strconv.FormatBool(hasEvent(trigger.Events, "INSERT"))) +
 				attribute("del-event", strconv.FormatBool(hasEvent(trigger.Events, "DELETE"))) +
 				attribute("upd-event", strconv.FormatBool(hasEvent(trigger.Events, eventUpdate))) +
@@ -167,7 +201,7 @@ func (writer *pgModelerWriter) writeTriggers() {
 				eventFlags += attribute("arguments", strings.Join(trigger.Arguments, ","))
 			}
 			writer.line(1, " "+strings.TrimSpace(eventFlags))
-			writer.line(1, " "+strings.TrimSpace(attribute("table", writer.qualifiedTable(table)))+">")
+			writer.line(1, " "+strings.TrimSpace(writer.triggerExtraAttributes(trigger)+attribute("table", writer.qualifiedTable(table)))+">")
 			writer.comment(1, trigger.Comment)
 			if condition := strings.TrimSpace(trigger.Condition); condition != "" {
 				writer.line(1, "<condition> "+cdata(condition)+" </condition>")
@@ -204,6 +238,53 @@ func (writer *pgModelerWriter) writeRules() {
 			}
 			writer.line(0, "</rule>")
 			writer.line(0, "")
+		}
+	}
+}
+
+func deferrableAttributes(deferrable bool, initiallyDeferred bool) string {
+	if !deferrable {
+		return ""
+	}
+	deferType := "INITIALLY IMMEDIATE"
+	if initiallyDeferred {
+		deferType = "INITIALLY DEFERRED"
+	}
+	return attribute("deferrable", "true") + attribute("defer-type", deferType)
+}
+
+func matchType(match string) string {
+	if match == lynxmodelerDtos.MatchFull {
+		return "MATCH FULL"
+	}
+	return "MATCH SIMPLE"
+}
+
+func (writer *pgModelerWriter) triggerExtraAttributes(trigger lynxmodelerDtos.TriggerDto) string {
+	attributes := ""
+	if trigger.Constraint {
+		attributes += deferrableAttributes(trigger.Deferrable, trigger.InitiallyDeferred)
+		if referenced := writer.tables[trigger.ReferencedTableID]; referenced != nil {
+			attributes += attribute("ref-table", writer.qualifiedTable(referenced))
+		}
+	}
+	if trigger.OldTable != "" {
+		attributes += attribute("old-table-name", trigger.OldTable)
+	}
+	if trigger.NewTable != "" {
+		attributes += attribute("new-table-name", trigger.NewTable)
+	}
+	return attributes
+}
+
+func (writer *pgModelerWriter) writeExcludes() {
+	sqlWriter := &ddlWriter{dialect: postgresDialect, tables: writer.tables}
+	for tableIndex := range writer.model.Tables {
+		table := &writer.model.Tables[tableIndex]
+		for _, exclude := range table.Excludes {
+			if len(exclude.Elements) > 0 {
+				writer.writeGenericSql(exclude.Name, "ALTER TABLE "+sqlWriter.dialect.QualifiedName(table.Schema, table.Name)+" ADD "+sqlWriter.excludeClause(table, exclude))
+			}
 		}
 	}
 }

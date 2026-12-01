@@ -99,6 +99,27 @@ export interface SqlEditorThemeConfig {
   colors: SqlEditorColors;
 }
 
+export type LynxModelerColorKey =
+  | 'dot'
+  | 'edge'
+  | 'node'
+  | 'text'
+  | 'accent'
+  | 'border'
+  | 'canvas'
+  | 'header'
+  | 'labelFill'
+  | 'labelText'
+  | 'headerText'
+  | 'labelBorder';
+
+export type LynxModelerColors = Record<LynxModelerColorKey, string>;
+
+export interface LynxModelerColorsConfig {
+  enabled: boolean;
+  colors: LynxModelerColors;
+}
+
 export interface ThemeProfileModuleTheme {
   theme: ModuleThemePreference;
   customTheme: CustomThemeColors;
@@ -109,6 +130,7 @@ export interface ThemeProfileConfig {
   octohubColors: OctohubColors;
   terminalTheme: TerminalThemeConfig;
   sqlEditorTheme: SqlEditorThemeConfig;
+  lynxModelerColors: LynxModelerColorsConfig;
   modules: Record<ConfigurableModule, ThemeProfileModuleTheme>;
 }
 

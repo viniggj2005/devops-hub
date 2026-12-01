@@ -182,6 +182,21 @@ func (dialect *Dialect) findType(name string) (dataType, bool) {
 	return dataType{}, false
 }
 
+func (dialect *Dialect) typeInfo(name string) (dataType, bool) {
+	if known, found := dialect.findType(name); found {
+		return known, true
+	}
+	normalized := strings.ToLower(strings.TrimSpace(name))
+	aliases := typeAliases
+	if dialect == mysqlDialect {
+		aliases = mysqlTypeAliases
+	}
+	if alias, aliased := aliases[normalized]; aliased && dialect != oracleDialect {
+		return dialect.findType(alias)
+	}
+	return dataType{}, false
+}
+
 func (dialect *Dialect) SupportsTypeKind(kind string) bool {
 	return dialect.typeKinds[kind]
 }
@@ -233,6 +248,9 @@ func (dialect *Dialect) StorageType(column lynxmodelerDtos.ColumnDto) string {
 
 func (dialect *Dialect) FormatType(column lynxmodelerDtos.ColumnDto) string {
 	typeName := strings.TrimSpace(column.DataType)
+	if known, found := dialect.typeInfo(typeName); found && known.length == lengthNone {
+		column.Length, column.Scale = nil, nil
+	}
 	arraySuffix := strings.Repeat("[]", column.Dimensions)
 	if column.Length == nil {
 		return typeName + arraySuffix

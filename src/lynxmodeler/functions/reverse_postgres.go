@@ -47,18 +47,22 @@ const postgresConstraintsQuery = `SELECT n.nspname, c.relname, con.conname, con.
           FROM unnest(con.confkey) WITH ORDINALITY k(attnum, ordinal)
           JOIN pg_catalog.pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.attnum), ''),
        con.confdeltype::text, con.confupdtype::text,
-       CASE WHEN con.contype = 'c' THEN pg_catalog.pg_get_constraintdef(con.oid, true) ELSE '' END
+       CASE WHEN con.contype IN ('c', 'x') THEN pg_catalog.pg_get_constraintdef(con.oid, true) ELSE '' END,
+       con.condeferrable, con.condeferred, con.confmatchtype::text,
+       COALESCE(pg_catalog.obj_description(con.oid, 'pg_constraint'), '')
 FROM pg_catalog.pg_constraint con
 JOIN pg_catalog.pg_class c ON c.oid = con.conrelid
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 LEFT JOIN pg_catalog.pg_class rc ON rc.oid = con.confrelid
 LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace
-WHERE con.contype IN ('p', 'u', 'f', 'c') AND c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname::text = ANY($1::text[])
+WHERE con.contype IN ('p', 'u', 'f', 'c', 'x') AND c.relkind IN ('r', 'p') AND NOT c.relispartition AND n.nspname::text = ANY($1::text[])
 ORDER BY n.nspname, c.relname, con.conname`
 
 const postgresIndexesQuery = `SELECT n.nspname, c.relname, ic.relname, i.indisunique, am.amname,
        (SELECT pg_catalog.string_agg(pg_catalog.pg_get_indexdef(i.indexrelid, k, true), chr(10) ORDER BY k)
-          FROM pg_catalog.generate_series(1, i.indnatts) k)
+          FROM pg_catalog.generate_series(1, i.indnatts) k),
+       COALESCE(pg_catalog.pg_get_expr(i.indpred, i.indrelid, true), ''),
+       pg_catalog.pg_get_indexdef(i.indexrelid)
 FROM pg_catalog.pg_index i
 JOIN pg_catalog.pg_class ic ON ic.oid = i.indexrelid
 JOIN pg_catalog.pg_class c ON c.oid = i.indrelid
@@ -115,6 +119,8 @@ var postgresReferentialActions = map[string]string{
 	"n": "SET NULL",
 	"d": "SET DEFAULT",
 }
+
+var postgresMatchTypes = map[string]string{"f": lynxmodelerDtos.MatchFull}
 
 var postgresUserTypeKinds = map[string]bool{"e": true, "d": true, "c": true}
 
@@ -409,10 +415,11 @@ func reversePostgresColumns(ctx context.Context, db CatalogQuerier, args []any, 
 
 func reversePostgresConstraints(ctx context.Context, db CatalogQuerier, args []any, result *reverseResult) error {
 	return scanEach(ctx, db, postgresConstraintsQuery, args, func(rows *sql.Rows) error {
-		var schema, tableName, name, kind, columns string
+		var deferrable, initiallyDeferred bool
+		var schema, tableName, name, kind, columns, matchType, comment string
 		var targetSchema, targetTable, targetColumns, deleteAction, updateAction, definition string
 		if err := rows.Scan(&schema, &tableName, &name, &kind, &columns, &targetSchema, &targetTable, &targetColumns,
-			&deleteAction, &updateAction, &definition); err != nil {
+			&deleteAction, &updateAction, &definition, &deferrable, &initiallyDeferred, &matchType, &comment); err != nil {
 			return err
 		}
 		table := result.table(schema, tableName)
@@ -421,11 +428,20 @@ func reversePostgresConstraints(ctx context.Context, db CatalogQuerier, args []a
 		}
 		switch kind {
 		case "p":
-			table.PrimaryKey = &lynxmodelerDtos.PrimaryKeyDto{Name: name, Columns: splitLines(columns)}
+			table.PrimaryKey = &lynxmodelerDtos.PrimaryKeyDto{Name: name, Columns: splitLines(columns), Comment: comment, Deferrable: deferrable, InitiallyDeferred: initiallyDeferred}
 		case "u":
-			table.Uniques = append(table.Uniques, lynxmodelerDtos.UniqueConstraintDto{Name: name, Columns: splitLines(columns)})
+			table.Uniques = append(table.Uniques, lynxmodelerDtos.UniqueConstraintDto{Name: name, Columns: splitLines(columns), Comment: comment, Deferrable: deferrable, InitiallyDeferred: initiallyDeferred})
 		case "c":
-			table.Checks = append(table.Checks, lynxmodelerDtos.CheckConstraintDto{Name: name, Expression: stripConstraintWrapper(definition, "CHECK")})
+			table.Checks = append(table.Checks, lynxmodelerDtos.CheckConstraintDto{Name: name, Comment: comment, Expression: stripConstraintWrapper(definition, "CHECK")})
+		case "x":
+			exclude, parsed := parseExcludeDefinition(definition)
+			if !parsed {
+				result.warn("constraintNotSupported", tableName, map[string]string{"constraint": name, "type": "EXCLUDE"})
+				return nil
+			}
+			exclude.Name, exclude.Comment = name, comment
+			exclude.Deferrable, exclude.InitiallyDeferred = deferrable, initiallyDeferred
+			table.Excludes = append(table.Excludes, exclude)
 		case "f":
 			referenced := result.table(targetSchema, targetTable)
 			if referenced == nil {
@@ -435,8 +451,12 @@ func reversePostgresConstraints(ctx context.Context, db CatalogQuerier, args []a
 			table.ForeignKeys = append(table.ForeignKeys, lynxmodelerDtos.ForeignKeyDto{
 				Name:              name,
 				Columns:           splitLines(columns),
+				Match:             postgresMatchTypes[matchType],
+				Comment:           comment,
 				OnDelete:          postgresReferentialActions[deleteAction],
 				OnUpdate:          postgresReferentialActions[updateAction],
+				Deferrable:        deferrable,
+				InitiallyDeferred: initiallyDeferred,
 				ReferencedTableID: referenced.ID,
 				ReferencedColumns: splitLines(targetColumns),
 			})
@@ -449,8 +469,8 @@ func reversePostgresIndexes(ctx context.Context, db CatalogQuerier, args []any, 
 	return scanEach(ctx, db, postgresIndexesQuery, args, func(rows *sql.Rows) error {
 		var unique bool
 		var elements sql.NullString
-		var schema, tableName, name, method string
-		if err := rows.Scan(&schema, &tableName, &name, &unique, &method, &elements); err != nil {
+		var schema, tableName, name, method, where, definition string
+		if err := rows.Scan(&schema, &tableName, &name, &unique, &method, &elements, &where, &definition); err != nil {
 			return err
 		}
 		table := result.table(schema, tableName)
@@ -464,7 +484,14 @@ func reversePostgresIndexes(ctx context.Context, db CatalogQuerier, args []any, 
 		if strings.EqualFold(method, "btree") {
 			method = ""
 		}
-		table.Indexes = append(table.Indexes, lynxmodelerDtos.IndexDto{Name: name, Method: method, Unique: unique, Columns: columns})
+		table.Indexes = append(table.Indexes, lynxmodelerDtos.IndexDto{
+			Name:              name,
+			Where:             stripOuterParentheses(strings.TrimSpace(where)),
+			Method:            method,
+			Unique:            unique,
+			Columns:           columns,
+			CatalogDefinition: definition,
+		})
 		return nil
 	})
 }

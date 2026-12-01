@@ -43,6 +43,8 @@ func normalizeTrigger(trigger *lynxmodelerDtos.TriggerDto) {
 	if trigger.Arguments == nil {
 		trigger.Arguments = []string{}
 	}
+	trigger.InitiallyDeferred = trigger.InitiallyDeferred && trigger.Deferrable
+	trigger.Deferrable = trigger.Deferrable && trigger.Constraint
 }
 
 func orderedEvents(events []string) []string {
@@ -92,12 +94,18 @@ func (writer *ddlWriter) triggerDefinition(table *lynxmodelerDtos.TableDto, trig
 	if writer.dialect == oracleDialect {
 		keyword = "CREATE OR REPLACE TRIGGER "
 	}
+	if writer.dialect == postgresDialect && trigger.Constraint {
+		keyword = "CREATE CONSTRAINT TRIGGER "
+	}
 	lines := []string{
 		keyword + writer.dialect.QuoteIdentifier(trigger.Name),
 		"  " + trigger.Timing + " " + writer.triggerEvents(trigger) + " ON " + writer.dialect.QualifiedName(table.Schema, table.Name),
 	}
 	if writer.dialect == mysqlDialect {
 		return strings.Join(append(lines, "  FOR EACH ROW", mysqlTriggerBody(trigger.Body)), "\n")
+	}
+	if writer.dialect == postgresDialect {
+		lines = append(lines, writer.postgresTriggerOptions(trigger)...)
 	}
 	if writer.dialect == postgresDialect || trigger.ForEach == lynxmodelerDtos.TriggerForEachRow {
 		lines = append(lines, "  FOR EACH "+trigger.ForEach)
@@ -111,6 +119,31 @@ func (writer *ddlWriter) triggerDefinition(table *lynxmodelerDtos.TableDto, trig
 	}
 	lines = append(lines, "  EXECUTE FUNCTION "+trigger.Function+"("+writer.triggerArguments(trigger)+")")
 	return strings.Join(lines, "\n")
+}
+
+func (writer *ddlWriter) postgresTriggerOptions(trigger lynxmodelerDtos.TriggerDto) []string {
+	options := []string{}
+	if trigger.Constraint {
+		if referenced := writer.tables[trigger.ReferencedTableID]; referenced != nil {
+			options = append(options, "  FROM "+writer.dialect.QualifiedName(referenced.Schema, referenced.Name))
+		}
+		if deferrable := writer.deferrableClause(trigger.Deferrable, trigger.InitiallyDeferred); deferrable != "" {
+			options = append(options, " "+deferrable)
+		} else {
+			options = append(options, "  NOT DEFERRABLE")
+		}
+	}
+	transitions := []string{}
+	if oldTable := strings.TrimSpace(trigger.OldTable); oldTable != "" {
+		transitions = append(transitions, "OLD TABLE AS "+writer.dialect.QuoteIdentifier(oldTable))
+	}
+	if newTable := strings.TrimSpace(trigger.NewTable); newTable != "" {
+		transitions = append(transitions, "NEW TABLE AS "+writer.dialect.QuoteIdentifier(newTable))
+	}
+	if len(transitions) > 0 {
+		options = append(options, "  REFERENCING "+strings.Join(transitions, " "))
+	}
+	return options
 }
 
 func (writer *ddlWriter) createTrigger(table *lynxmodelerDtos.TableDto, trigger lynxmodelerDtos.TriggerDto) {
@@ -242,7 +275,13 @@ func triggerChanged(renames map[string]string, base lynxmodelerDtos.TriggerDto, 
 		!sameFunction(base.Function, current.Function) ||
 		!sameColumnSet(translateNames(base.Columns, renames), current.Columns) ||
 		normalizedExpression(base.Condition) != normalizedExpression(current.Condition) ||
-		normalizedTriggerBody(base.Body) != normalizedTriggerBody(current.Body)
+		normalizedTriggerBody(base.Body) != normalizedTriggerBody(current.Body) ||
+		base.Constraint != current.Constraint ||
+		base.Deferrable != current.Deferrable ||
+		base.InitiallyDeferred != current.InitiallyDeferred ||
+		base.ReferencedTableID != current.ReferencedTableID ||
+		!strings.EqualFold(strings.TrimSpace(base.OldTable), strings.TrimSpace(current.OldTable)) ||
+		!strings.EqualFold(strings.TrimSpace(base.NewTable), strings.TrimSpace(current.NewTable))
 }
 
 func normalizedTriggerBody(body string) string {

@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
 import { useLynxModelerStore } from '../../LynxModelerStore';
+import { useGeneralConfigsStore } from '../../../settings/store/GeneralConfigsStore';
 import { useAuth } from '../../../../contexts/AuthContext';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from '../../../i18n/useTranslation';
@@ -20,7 +21,7 @@ import {
   tableKeyOf,
   canvasPositions,
   tablesToDiagram,
-  setRelationLabel,
+  updateRelation,
   canvasLayoutToModel,
   modelToCanvasLayout,
 } from '../../functions/ModelDiagram';
@@ -123,9 +124,28 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
       if (!table) return;
       useLynxModelerStore
         .getState()
-        .applyChange((current) => setRelationLabel(current, table.id, relation.name, label));
+        .applyChange((current) => updateRelation(current, table.id, relation.name, { label }));
     },
     [tableByKey]
+  );
+
+  const handleRelationColorChange = useCallback(
+    (relation: DiagramRelation, color: string | null) => {
+      const table = tableByKey.get(tableKey(relation.sourceSchema, relation.sourceTable));
+      if (!table) return;
+      useLynxModelerStore
+        .getState()
+        .applyChange((current) =>
+          updateRelation(current, table.id, relation.name, { color: color ?? undefined })
+        );
+    },
+    [tableByKey]
+  );
+
+  const diagramColors = useGeneralConfigsStore((state) => state.lynxModelerColors);
+  const paletteOverrides = useMemo(
+    () => (diagramColors.enabled ? { ...diagramColors.colors } : undefined),
+    [diagramColors]
   );
 
   const handleSelect = useCallback(
@@ -217,6 +237,8 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
       notes={model.notes}
       onNotesChange={handleNotesChange}
       onRelationLabelChange={handleRelationLabelChange}
+      onRelationColorChange={handleRelationColorChange}
+      paletteOverrides={paletteOverrides}
     />
   );
 };

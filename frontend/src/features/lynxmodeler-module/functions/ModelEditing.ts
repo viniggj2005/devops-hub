@@ -58,6 +58,7 @@ export const constraintNames = (model: LynxModel) =>
     ...table.checks.map((check) => check.name),
     ...table.indexes.map((index) => index.name),
     ...table.uniques.map((unique) => unique.name),
+    ...table.excludes.map((exclude) => exclude.name),
     ...table.foreignKeys.map((foreignKey) => foreignKey.name),
   ]);
 
@@ -95,6 +96,7 @@ export const createTable = (model: LynxModel, schema?: string): ModelTable => {
     checks: [],
     uniques: [],
     indexes: [],
+    excludes: [],
     triggers: [],
     foreignKeys: [],
     columns: [identifierColumn(model.dialect)],
@@ -202,7 +204,7 @@ export const removeColumn = (model: LynxModel, tableId: string, columnName: stri
         .filter((unique) => unique.columns.length > 0),
       indexes: table.indexes
         .map((index) => ({ ...index, columns: withoutName(index.columns, columnName) }))
-        .filter((index) => index.columns.length > 0),
+        .filter((index) => index.columns.length > 0 || index.definition !== undefined),
       triggers: table.triggers.map((trigger) => ({
         ...trigger,
         columns: withoutName(trigger.columns, columnName),
@@ -258,6 +260,7 @@ export const duplicateTable = (
     rules: [],
     uniques: [],
     indexes: [],
+    excludes: [],
     triggers: [],
     foreignKeys: [],
   };

@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"regexp"
 	"strings"
 
 	"docker-manager-go/src/appErrors"
@@ -59,6 +60,16 @@ func normalizeNote(note *lynxmodelerDtos.NoteDto) {
 	}
 	note.Width = max(note.Width, lynxmodelerDtos.NoteMinWidth)
 	note.Height = max(note.Height, lynxmodelerDtos.NoteMinHeight)
+}
+
+var hexColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+func normalizedHexColor(color string) string {
+	trimmed := strings.TrimSpace(color)
+	if !hexColorPattern.MatchString(trimmed) {
+		return ""
+	}
+	return strings.ToLower(trimmed)
 }
 
 func NormalizeModel(model *lynxmodelerDtos.ModelDto) {
@@ -120,6 +131,21 @@ func NormalizeModel(model *lynxmodelerDtos.ModelDto) {
 		}
 		if table.Rules == nil {
 			table.Rules = []lynxmodelerDtos.RuleDto{}
+		}
+		if table.Excludes == nil {
+			table.Excludes = []lynxmodelerDtos.ExcludeConstraintDto{}
+		}
+		for excludeIndex := range table.Excludes {
+			normalizeExclude(&table.Excludes[excludeIndex])
+		}
+		for foreignKeyIndex := range table.ForeignKeys {
+			foreignKey := &table.ForeignKeys[foreignKeyIndex]
+			foreignKey.Match = strings.TrimPrefix(strings.ToUpper(strings.TrimSpace(foreignKey.Match)), "MATCH ")
+			if foreignKey.Match != lynxmodelerDtos.MatchFull {
+				foreignKey.Match = ""
+			}
+			foreignKey.InitiallyDeferred = foreignKey.InitiallyDeferred && foreignKey.Deferrable
+			foreignKey.Color = normalizedHexColor(foreignKey.Color)
 		}
 		if table.Triggers == nil {
 			table.Triggers = []lynxmodelerDtos.TriggerDto{}

@@ -43,6 +43,7 @@ export const ptBR = {
       panelLayout: 'Layout dos painéis',
       themeProfiles: 'Perfis de tema',
       octohubColors: 'Cores do OctoHub',
+      lynxModelerColors: 'Cores do LynxModeler',
       sqlEditorTheme: 'Editor SQL (TalpaDB)',
       terminalTheme: 'Terminal (FerretShell)',
     },

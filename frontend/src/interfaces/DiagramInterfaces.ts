@@ -17,6 +17,7 @@ export interface DiagramTable {
 
 export interface DiagramRelation {
   name: string;
+  color?: string | null;
   label?: DiagramPoint | null;
   sourceTable: string;
   targetTable: string;

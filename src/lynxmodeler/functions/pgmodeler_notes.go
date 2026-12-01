@@ -44,6 +44,7 @@ func (relationship dbmRelationship) nameLabelOffset() lynxmodelerDtos.PointDto {
 func (importer *pgModelerImport) recordLabel(relationship dbmRelationship, owner *lynxmodelerDtos.TableDto, foreignKeyName string) {
 	if owner != nil && foreignKeyName != "" {
 		importer.labels[edgeKey(owner.ID, foreignKeyName)] = relationship.nameLabelOffset()
+		importer.colors[edgeKey(owner.ID, foreignKeyName)] = normalizedHexColor(relationship.CustomColor)
 	}
 }
 
@@ -55,6 +56,7 @@ func (importer *pgModelerImport) applyLabels() {
 			if offset, labeled := importer.labels[edgeKey(table.ID, foreignKey.Name)]; labeled {
 				foreignKey.Label = &offset
 			}
+			foreignKey.Color = importer.colors[edgeKey(table.ID, foreignKey.Name)]
 		}
 	}
 }
