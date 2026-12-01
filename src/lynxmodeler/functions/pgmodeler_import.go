@@ -55,15 +55,27 @@ type dbmColumnList struct {
 	RefType string `xml:"ref-type,attr"`
 }
 
+type dbmExcludeElement struct {
+	Column     dbmNamedReference    `xml:"column"`
+	Operator   dbmFunctionReference `xml:"operator"`
+	Expression string               `xml:"expression"`
+}
+
 type dbmConstraint struct {
-	Name       string          `xml:"name,attr"`
-	Type       string          `xml:"type,attr"`
-	Table      string          `xml:"table,attr"`
-	Columns    []dbmColumnList `xml:"columns"`
-	RefTable   string          `xml:"ref-table,attr"`
-	DelAction  string          `xml:"del-action,attr"`
-	UpdAction  string          `xml:"upd-action,attr"`
-	Expression string          `xml:"expression"`
+	Name           string              `xml:"name,attr"`
+	Type           string              `xml:"type,attr"`
+	Table          string              `xml:"table,attr"`
+	Comment        string              `xml:"comment"`
+	Columns        []dbmColumnList     `xml:"columns"`
+	Elements       []dbmExcludeElement `xml:"excelement"`
+	RefTable       string              `xml:"ref-table,attr"`
+	DelAction      string              `xml:"del-action,attr"`
+	UpdAction      string              `xml:"upd-action,attr"`
+	IndexType      string              `xml:"index-type,attr"`
+	DeferType      string              `xml:"defer-type,attr"`
+	Expression     string              `xml:"expression"`
+	Deferrable     string              `xml:"deferrable,attr"`
+	ComparisonType string              `xml:"comparison-type,attr"`
 }
 
 type dbmIndexElement struct {
@@ -73,6 +85,7 @@ type dbmIndexElement struct {
 
 type dbmIndex struct {
 	Name      string            `xml:"name,attr"`
+	Predicate string            `xml:"predicate"`
 	Table     string            `xml:"table,attr"`
 	Unique    string            `xml:"unique,attr"`
 	Elements  []dbmIndexElement `xml:"idxelement"`
@@ -152,6 +165,7 @@ type dbmRelationship struct {
 	Type          string      `xml:"type,attr"`
 	Line          *dbmLine    `xml:"line"`
 	Labels        []dbmLabel  `xml:"label"`
+	CustomColor   string      `xml:"custom-color,attr"`
 	Columns       []dbmColumn `xml:"column"`
 	ReferenceFk   string      `xml:"reference-fk,attr"`
 	SrcTable      string      `xml:"src-table,attr"`
@@ -179,6 +193,7 @@ type dbmGenericObject struct {
 type pgModelerImport struct {
 	model         lynxmodelerDtos.ModelDto
 	issues        []lynxmodelerDtos.IssueDto
+	colors        map[string]string
 	labels        map[string]lynxmodelerDtos.PointDto
 	tables        map[string]*lynxmodelerDtos.TableDto
 	defaultSchema string
@@ -474,13 +489,18 @@ func (importer *pgModelerImport) addConstraint(constraint dbmConstraint, ownerTa
 		return
 	}
 	sourceColumns := columnsByRef(constraint.Columns, "src-columns")
+	comment := strings.TrimSpace(constraint.Comment)
+	deferrable := isTrue(constraint.Deferrable)
+	initiallyDeferred := deferrable && strings.EqualFold(strings.TrimSpace(constraint.DeferType), "INITIALLY DEFERRED")
 	switch constraint.Type {
 	case "pk-constr":
-		table.PrimaryKey = &lynxmodelerDtos.PrimaryKeyDto{Name: constraint.Name, Columns: sourceColumns}
+		table.PrimaryKey = &lynxmodelerDtos.PrimaryKeyDto{Name: constraint.Name, Columns: sourceColumns, Comment: comment, Deferrable: deferrable, InitiallyDeferred: initiallyDeferred}
 	case "uq-constr":
-		table.Uniques = append(table.Uniques, lynxmodelerDtos.UniqueConstraintDto{Name: constraint.Name, Columns: sourceColumns})
+		table.Uniques = append(table.Uniques, lynxmodelerDtos.UniqueConstraintDto{Name: constraint.Name, Columns: sourceColumns, Comment: comment, Deferrable: deferrable, InitiallyDeferred: initiallyDeferred})
 	case "ck-constr":
-		table.Checks = append(table.Checks, lynxmodelerDtos.CheckConstraintDto{Name: constraint.Name, Expression: strings.TrimSpace(constraint.Expression)})
+		table.Checks = append(table.Checks, lynxmodelerDtos.CheckConstraintDto{Name: constraint.Name, Comment: comment, Expression: strings.TrimSpace(constraint.Expression)})
+	case "ex-constr":
+		table.Excludes = append(table.Excludes, excludeFromDbm(constraint, comment, deferrable, initiallyDeferred))
 	case "fk-constr":
 		referenced, referencedFound := importer.tables[importer.qualified(constraint.RefTable)]
 		if !referencedFound {
@@ -489,9 +509,13 @@ func (importer *pgModelerImport) addConstraint(constraint dbmConstraint, ownerTa
 		}
 		table.ForeignKeys = append(table.ForeignKeys, lynxmodelerDtos.ForeignKeyDto{
 			Name:              constraint.Name,
+			Match:             constraint.ComparisonType,
 			Columns:           sourceColumns,
+			Comment:           comment,
 			OnDelete:          constraint.DelAction,
 			OnUpdate:          constraint.UpdAction,
+			Deferrable:        deferrable,
+			InitiallyDeferred: initiallyDeferred,
 			ReferencedTableID: referenced.ID,
 			ReferencedColumns: columnsByRef(constraint.Columns, "dst-columns"),
 		})
@@ -520,6 +544,7 @@ func (importer *pgModelerImport) addIndex(index dbmIndex, ownerTable string) {
 	}
 	table.Indexes = append(table.Indexes, lynxmodelerDtos.IndexDto{
 		Name:    index.Name,
+		Where:   strings.TrimSpace(index.Predicate),
 		Method:  index.IndexType,
 		Unique:  isTrue(index.Unique),
 		Columns: elements,
@@ -746,6 +771,7 @@ func (importer *pgModelerImport) preserve(object dbmGenericObject) {
 
 func ImportPgModeler(content []byte, modelName string) (lynxmodelerDtos.ModelDto, []lynxmodelerDtos.IssueDto, error) {
 	importer := &pgModelerImport{
+		colors:        map[string]string{},
 		labels:        map[string]lynxmodelerDtos.PointDto{},
 		issues:        []lynxmodelerDtos.IssueDto{},
 		preserved:     map[string]int{},
@@ -816,11 +842,7 @@ func ImportPgModeler(content []byte, modelName string) (lynxmodelerDtos.ModelDto
 		case "trigger":
 			var trigger dbmTrigger
 			decodeErr = decoder.DecodeElement(&trigger, &start)
-			if trigger.supported() {
-				triggers = append(triggers, trigger)
-			} else {
-				importer.preserve(dbmGenericObject{XMLName: start.Name, Name: trigger.Name, Raw: rawElement(startOffset)})
-			}
+			triggers = append(triggers, trigger)
 		case "textbox":
 			var textbox dbmTextbox
 			decodeErr = decoder.DecodeElement(&textbox, &start)

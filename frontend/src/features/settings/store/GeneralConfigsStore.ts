@@ -8,6 +8,7 @@ import { errorMessage } from '../../shared/functions/ErrorMessage';
 import { currentDictionary } from '../../i18n/TranslateError';
 import { readStoredGlobalTheme } from '../functions/StoredGlobalTheme';
 import { defaultOctohubColors } from '../constants/OctohubColorDefaults';
+import { defaultLynxModelerColorsConfig } from '../constants/LynxModelerColorDefaults';
 import { appModules, defaultCustomTheme } from '../../shared/constants/AppModules';
 import { defaultTerminalTheme, terminalFontSizeRange } from '../constants/TerminalThemePresets';
 import { defaultSqlEditorTheme, sqlEditorFontSizeRange } from '../constants/SqlEditorThemePresets';
@@ -34,6 +35,7 @@ import {
   TerminalThemeConfig,
   SqlEditorThemeConfig,
   ModuleThemePreference,
+  LynxModelerColorsConfig,
   SaveGeneralConfigPayload,
 } from '../../../interfaces/GeneralConfigsInterfaces';
 import * as generalConfigsDtos from '../../../../bindings/docker-manager-go/src/generalConfigs/dtos/models';
@@ -49,6 +51,7 @@ interface GeneralConfigsState {
   themeProfiles: ThemeProfile[];
   terminalTheme: TerminalThemeConfig;
   sqlEditorTheme: SqlEditorThemeConfig;
+  lynxModelerColors: LynxModelerColorsConfig;
   panelLayouts: PanelLayouts;
   restoreDefaultThemes: () => Promise<ThemeBase | null>;
   deleteThemeProfile: (profile: ThemeProfile) => Promise<void>;
@@ -57,6 +60,7 @@ interface GeneralConfigsState {
   setOctohubColors: (octohubColors: OctohubColors) => Promise<void>;
   setTerminalTheme: (terminalTheme: TerminalThemeConfig) => Promise<void>;
   setSqlEditorTheme: (sqlEditorTheme: SqlEditorThemeConfig) => Promise<void>;
+  setLynxModelerColors: (lynxModelerColors: LynxModelerColorsConfig) => Promise<void>;
   setPanelLayout: (moduleName: PanelLayoutModule, panelLayout: PanelLayout) => Promise<void>;
   renameThemeProfile: (profile: ThemeProfile, name: string) => Promise<boolean>;
   createThemeProfile: (name: string, globalTheme: ThemeBase) => Promise<boolean>;
@@ -146,6 +150,14 @@ const parseTerminalTheme = (values: Record<string, unknown>): TerminalThemeConfi
 const parseSqlEditorTheme = (values: Record<string, unknown>): SqlEditorThemeConfig =>
   parseFontTheme(values, defaultSqlEditorTheme(), sqlEditorFontSizeRange);
 
+const parseLynxModelerColors = (values: Record<string, unknown>): LynxModelerColorsConfig => {
+  const fallback = defaultLynxModelerColorsConfig();
+  return {
+    enabled: values.enabled === true,
+    colors: parseColorRecord(values.colors, fallback.colors),
+  };
+};
+
 const asValues = (value: unknown) => (value && typeof value === 'object' ? (value as Record<string, unknown>) : {});
 
 const themeConfig = (moduleConfig: ModuleConfig) => ({
@@ -172,6 +184,7 @@ const parseThemeProfileConfig = (rawConfig: string): ThemeProfileConfig => {
     octohubColors: parseColorRecord(values.octohubColors, { ...defaultOctohubColors }),
     terminalTheme: parseTerminalTheme(asValues(values.terminalTheme)),
     sqlEditorTheme: parseSqlEditorTheme(asValues(values.sqlEditorTheme)),
+    lynxModelerColors: parseLynxModelerColors(asValues(values.lynxModelerColors)),
     modules,
   };
 };
@@ -222,7 +235,9 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
     }
   };
 
-  const saveModuleColors = async <Key extends 'terminalTheme' | 'octohubColors' | 'sqlEditorTheme'>(
+  const saveModuleColors = async <
+    Key extends 'terminalTheme' | 'octohubColors' | 'sqlEditorTheme' | 'lynxModelerColors',
+  >(
     stateKey: Key,
     moduleName: ConfigurableModule,
     nextValue: GeneralConfigsState[Key],
@@ -262,10 +277,11 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
   };
 
   const buildThemeSnapshot = (globalTheme: ThemeBase): ThemeProfileConfig => {
-    const { modules, octohubColors, terminalTheme, sqlEditorTheme } = get();
+    const { modules, octohubColors, terminalTheme, sqlEditorTheme, lynxModelerColors } = get();
     return {
       globalTheme,
       octohubColors: { ...octohubColors },
+      lynxModelerColors: { ...lynxModelerColors, colors: { ...lynxModelerColors.colors } },
       terminalTheme: { ...terminalTheme, colors: { ...terminalTheme.colors } },
       sqlEditorTheme: { ...sqlEditorTheme, colors: { ...sqlEditorTheme.colors } },
       modules: Object.fromEntries(
@@ -284,6 +300,7 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
     terminalTheme: defaultTerminalTheme(),
     sqlEditorTheme: defaultSqlEditorTheme(),
     octohubColors: { ...defaultOctohubColors },
+    lynxModelerColors: defaultLynxModelerColorsConfig(),
     panelLayouts: defaultPanelLayouts(),
 
     buildThemeSnapshot,
@@ -295,6 +312,7 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
       terminalTheme: defaultTerminalTheme(),
       sqlEditorTheme: defaultSqlEditorTheme(),
       octohubColors: { ...defaultOctohubColors },
+      lynxModelerColors: defaultLynxModelerColorsConfig(),
       panelLayouts: defaultPanelLayouts(),
     }),
 
@@ -311,6 +329,7 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
         let terminalTheme = defaultTerminalTheme();
         let sqlEditorTheme = defaultSqlEditorTheme();
         let octohubColors = { ...defaultOctohubColors };
+        let lynxModelerColors = defaultLynxModelerColorsConfig();
         const panelLayouts = defaultPanelLayouts();
         for (const savedConfig of savedConfigs) {
           const moduleName = savedConfig.moduleName as ConfigurableModule;
@@ -335,8 +354,20 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
           if (savedConfig.configType === 'colors' && moduleName === 'octohub') {
             octohubColors = parseColorRecord(values, octohubColors);
           }
+          if (savedConfig.configType === 'colors' && moduleName === 'lynxmodeler') {
+            lynxModelerColors = parseLynxModelerColors(values);
+          }
         }
-        set({ modules, terminalTheme, sqlEditorTheme, octohubColors, themeProfiles, panelLayouts, loaded: true });
+        set({
+          modules,
+          terminalTheme,
+          sqlEditorTheme,
+          octohubColors,
+          lynxModelerColors,
+          themeProfiles,
+          panelLayouts,
+          loaded: true,
+        });
       } catch (error) {
         set({ loaded: true });
         showError(configErrors().loadConfigs, error);
@@ -358,6 +389,9 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
     setTerminalTheme: terminalTheme => saveModuleColors('terminalTheme', 'ferretshell', terminalTheme),
 
     setSqlEditorTheme: sqlEditorTheme => saveModuleColors('sqlEditorTheme', 'talpadb', sqlEditorTheme),
+
+    setLynxModelerColors: lynxModelerColors =>
+      saveModuleColors('lynxModelerColors', 'lynxmodeler', lynxModelerColors),
 
     setPanelLayout: savePanelLayout,
 
@@ -416,6 +450,7 @@ function buildDefaultThemeConfig(): ThemeProfileConfig {
     terminalTheme: defaultTerminalTheme(),
     sqlEditorTheme: defaultSqlEditorTheme(),
     octohubColors: { ...defaultOctohubColors },
+    lynxModelerColors: defaultLynxModelerColorsConfig(),
     modules: Object.fromEntries(
       appModules.map(module => [module.configName, { theme: globalTheme, customTheme: defaultCustomTheme(module.configName) }]),
     ) as ThemeProfileConfig['modules'],
@@ -429,6 +464,7 @@ async function applyThemeConfig(config: ThemeProfileConfig, errorMessageText: st
     octohubColors: previousOctohubColors,
     terminalTheme: previousTerminalTheme,
     sqlEditorTheme: previousSqlEditorTheme,
+    lynxModelerColors: previousLynxModelerColors,
   } = getState();
   const modules = Object.fromEntries(
     appModules.map(module => [module.configName, {
@@ -446,12 +482,14 @@ async function applyThemeConfig(config: ThemeProfileConfig, errorMessageText: st
     { moduleName: 'octohub', configType: 'colors', config: { ...config.octohubColors } },
     { moduleName: 'ferretshell', configType: 'colors', config: { ...config.terminalTheme } },
     { moduleName: 'talpadb', configType: 'colors', config: { ...config.sqlEditorTheme } },
+    { moduleName: 'lynxmodeler', configType: 'colors', config: { ...config.lynxModelerColors } },
   ];
   setState({
     modules,
     octohubColors: config.octohubColors,
     terminalTheme: config.terminalTheme,
     sqlEditorTheme: config.sqlEditorTheme,
+    lynxModelerColors: config.lynxModelerColors,
   });
   try {
     await saveManyGeneralConfigsApi(getToken() ?? '', payloads);
@@ -463,6 +501,7 @@ async function applyThemeConfig(config: ThemeProfileConfig, errorMessageText: st
       octohubColors: previousOctohubColors,
       terminalTheme: previousTerminalTheme,
       sqlEditorTheme: previousSqlEditorTheme,
+      lynxModelerColors: previousLynxModelerColors,
     });
     showError(errorMessageText, error);
     return false;

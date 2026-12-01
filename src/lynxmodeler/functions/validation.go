@@ -118,12 +118,17 @@ func (validator *validator) checkColumn(table *lynxmodelerDtos.TableDto, column 
 		validator.report(lynxmodelerDtos.SeverityError, "dataTypeRequired", table.Name, column.Name, nil)
 		return
 	}
-	knownType, isKnown := validator.dialect.findType(column.DataType)
+	knownType, isKnown := validator.dialect.typeInfo(column.DataType)
 	userType := findUserType(validator.model.Types, column.DataType)
 	if !isKnown && userType == nil {
 		validator.report(lynxmodelerDtos.SeverityWarning, "unknownDataType", table.Name, column.Name, map[string]string{"type": column.DataType})
 	} else if knownType.length == lengthRequired && column.Length == nil {
 		validator.report(lynxmodelerDtos.SeverityError, "lengthRequired", table.Name, column.Name, map[string]string{"type": knownType.name})
+	} else if isKnown && knownType.length == lengthNone && column.Length != nil {
+		validator.report(lynxmodelerDtos.SeverityWarning, "lengthIgnored", table.Name, column.Name, map[string]string{"type": knownType.name})
+	}
+	if userType != nil && userType.Kind == lynxmodelerDtos.TypeKindEnum && containsName(userType.Values, strings.TrimSpace(column.DefaultValue)) {
+		validator.report(lynxmodelerDtos.SeverityError, "enumDefaultUnquoted", table.Name, column.Name, map[string]string{"value": strings.TrimSpace(column.DefaultValue)})
 	}
 	if column.Identity && strings.TrimSpace(column.DefaultValue) != "" {
 		validator.report(lynxmodelerDtos.SeverityWarning, "identityWithDefault", table.Name, column.Name, nil)
@@ -221,6 +226,10 @@ func (validator *validator) checkObjectNames(model lynxmodelerDtos.ModelDto) {
 		for _, check := range table.Checks {
 			register(constraintScope, check.Name, table.Name)
 		}
+		for _, exclude := range table.Excludes {
+			register(constraintScope, exclude.Name, table.Name)
+			register(indexScope, exclude.Name, table.Name)
+		}
 		for _, index := range table.Indexes {
 			validator.checkIdentifier(index.Name, table.Name, "")
 			register(indexScope, index.Name, table.Name)
@@ -311,6 +320,23 @@ func (validator *validator) checkTypes(model lynxmodelerDtos.ModelDto, tableName
 	}
 }
 
+func (validator *validator) checkIndex(table *lynxmodelerDtos.TableDto, index lynxmodelerDtos.IndexDto) {
+	params := map[string]string{"index": index.Name}
+	definition := strings.TrimSpace(index.Definition)
+	if definition != "" {
+		if index.Name != "" && !strings.Contains(strings.ToLower(definition), strings.ToLower(index.Name)) {
+			validator.report(lynxmodelerDtos.SeverityWarning, "indexDefinitionName", table.Name, "", params)
+		}
+		return
+	}
+	if len(index.Columns) == 0 {
+		validator.report(lynxmodelerDtos.SeverityWarning, "indexWithoutColumns", table.Name, "", params)
+	}
+	if strings.TrimSpace(index.Where) != "" && validator.dialect != postgresDialect {
+		validator.report(lynxmodelerDtos.SeverityError, "partialIndexUnsupported", table.Name, "", params)
+	}
+}
+
 func ValidateModel(model lynxmodelerDtos.ModelDto) ([]lynxmodelerDtos.IssueDto, error) {
 	dialect, supported := DialectByName(model.Dialect)
 	if !supported {
@@ -353,6 +379,10 @@ func ValidateModel(model lynxmodelerDtos.ModelDto) ([]lynxmodelerDtos.IssueDto, 
 			validator.checkForeignKey(table, foreignKey, tables)
 		}
 		validator.checkTriggersAndRules(table)
+		validator.checkConstraintOptions(table)
+		for _, index := range table.Indexes {
+			validator.checkIndex(table, index)
+		}
 	}
 	validator.checkTypes(model, seenTables)
 	validator.checkObjectNames(model)

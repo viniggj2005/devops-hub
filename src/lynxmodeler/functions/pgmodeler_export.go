@@ -304,16 +304,20 @@ func (writer *pgModelerWriter) writeTable(table *lynxmodelerDtos.TableDto) {
 	}
 	qualified := writer.qualifiedTable(table)
 	if table.PrimaryKey != nil && len(table.PrimaryKey.Columns) > 0 {
-		writer.line(1, "<constraint"+attribute("name", table.PrimaryKey.Name)+attribute("type", "pk-constr")+attribute("table", qualified)+">")
+		writer.line(1, "<constraint"+attribute("name", table.PrimaryKey.Name)+attribute("type", "pk-constr")+
+			deferrableAttributes(table.PrimaryKey.Deferrable, table.PrimaryKey.InitiallyDeferred)+attribute("table", qualified)+">")
 		writer.columnList(2, table.PrimaryKey.Columns, "src-columns")
+		writer.comment(2, table.PrimaryKey.Comment)
 		writer.line(1, "</constraint>")
 	}
 	for _, unique := range table.Uniques {
 		if len(unique.Columns) == 0 {
 			continue
 		}
-		writer.line(1, "<constraint"+attribute("name", unique.Name)+attribute("type", "uq-constr")+attribute("table", qualified)+">")
+		writer.line(1, "<constraint"+attribute("name", unique.Name)+attribute("type", "uq-constr")+
+			deferrableAttributes(unique.Deferrable, unique.InitiallyDeferred)+attribute("table", qualified)+">")
 		writer.columnList(2, unique.Columns, "src-columns")
+		writer.comment(2, unique.Comment)
 		writer.line(1, "</constraint>")
 	}
 	for _, check := range table.Checks {
@@ -323,6 +327,7 @@ func (writer *pgModelerWriter) writeTable(table *lynxmodelerDtos.TableDto) {
 		}
 		writer.line(1, "<constraint"+attribute("name", check.Name)+attribute("type", "ck-constr")+attribute("table", qualified)+">")
 		writer.line(2, "<expression> "+cdata(expression)+" </expression>")
+		writer.comment(2, check.Comment)
 		writer.line(1, "</constraint>")
 	}
 	writer.line(0, "</table>")
@@ -351,11 +356,13 @@ func (writer *pgModelerWriter) writeForeignKeys() {
 			if !found || len(foreignKey.Columns) == 0 || len(foreignKey.Columns) != len(foreignKey.ReferencedColumns) {
 				continue
 			}
-			writer.line(0, "<constraint"+attribute("name", foreignKey.Name)+attribute("type", "fk-constr")+attribute("comparison-type", "MATCH SIMPLE")+
+			writer.line(0, "<constraint"+attribute("name", foreignKey.Name)+attribute("type", "fk-constr")+attribute("comparison-type", matchType(foreignKey.Match))+
 				attribute("upd-action", referentialAction(foreignKey.OnUpdate))+attribute("del-action", referentialAction(foreignKey.OnDelete))+
+				deferrableAttributes(foreignKey.Deferrable, foreignKey.InitiallyDeferred)+
 				attribute("ref-table", writer.qualifiedTable(referenced))+attribute("table", writer.qualifiedTable(table))+">")
 			writer.columnList(1, foreignKey.Columns, "src-columns")
 			writer.columnList(1, foreignKey.ReferencedColumns, "dst-columns")
+			writer.comment(1, foreignKey.Comment)
 			writer.line(0, "</constraint>")
 			writer.line(0, "")
 		}
@@ -379,6 +386,9 @@ func (writer *pgModelerWriter) writeRelationships() {
 			element := "<relationship" + attribute("name", writer.relationshipName(table, referenced)) + attribute("type", "relfk") + attribute("layers", "0") +
 				attribute("src-table", writer.qualifiedTable(table)) + attribute("dst-table", writer.qualifiedTable(referenced)) +
 				attribute("reference-fk", foreignKey.Name) + attribute("src-required", "false") + attribute("dst-required", strconv.FormatBool(required))
+			if foreignKey.Color != "" {
+				element += attribute("custom-color", foreignKey.Color)
+			}
 			points := writer.model.Layout.Edges[edgeKey(table.ID, foreignKey.Name)]
 			movedLabel := foreignKey.Label != nil && (foreignKey.Label.X != 0 || foreignKey.Label.Y != 0)
 			if len(points) == 0 && !movedLabel {
@@ -405,6 +415,10 @@ func (writer *pgModelerWriter) writeIndexes() {
 	for tableIndex := range writer.model.Tables {
 		table := &writer.model.Tables[tableIndex]
 		for _, index := range table.Indexes {
+			if definition := indexDefinition(index); definition != "" {
+				writer.writeGenericSql(index.Name, definition)
+				continue
+			}
 			if len(index.Columns) == 0 {
 				continue
 			}
@@ -424,6 +438,9 @@ func (writer *pgModelerWriter) writeIndexes() {
 					writer.line(3, "<expression> "+cdata(element)+" </expression>")
 				}
 				writer.line(2, "</idxelement>")
+			}
+			if where := strings.TrimSpace(index.Where); where != "" {
+				writer.line(1, "<predicate> "+cdata(where)+" </predicate>")
 			}
 			writer.line(0, "</index>")
 			writer.line(0, "")
@@ -465,6 +482,7 @@ func ExportPgModeler(model lynxmodelerDtos.ModelDto, original []byte) ([]byte, e
 		writer.writeTable(&writer.model.Tables[tableIndex])
 	}
 	writer.writeForeignKeys()
+	writer.writeExcludes()
 	writer.writeIndexes()
 	writer.writePreserved(false)
 	writer.writeTriggers()

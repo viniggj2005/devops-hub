@@ -7,7 +7,13 @@ import { useLynxModelerStore } from '../../LynxModelerStore';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { tableWindow } from '../../functions/EditorWindows';
 import { removeForeignKey } from '../../functions/ModelEditing';
+import DeferrableSelect from '../editor/DeferrableSelect';
 import { deleteActions, updateActions } from '../editor/RelationsTab';
+import {
+  supportsMatch,
+  supportsDeferrable,
+  supportsConstraintComments,
+} from '../../functions/ConstraintSupport';
 import { useDiscardConfirm } from '../../hooks/useWindowDraft';
 import FloatingWindow from '../../../shared/components/windows/FloatingWindow';
 import type { ModelTable } from '../../../../interfaces/LynxModelerInterfaces';
@@ -273,6 +279,47 @@ const ForeignKeyWindow: React.FC<WindowProps<'foreignKey'>> = ({ editorWindow, i
               </div>
             )}
           </div>
+
+          {(supportsMatch(model.dialect) || supportsDeferrable(model.dialect)) && (
+            <div className="grid grid-cols-2 gap-3">
+              {supportsMatch(model.dialect) && (
+                <div>
+                  <label className={fieldLabel}>{foreignKeyTexts.match}</label>
+                  <select
+                    title={foreignKeyTexts.matchHint}
+                    value={draft.foreignKey.match ?? ''}
+                    className={inputField}
+                    onChange={(event) => updateForeignKey({ match: event.target.value })}
+                  >
+                    <option value="">MATCH SIMPLE</option>
+                    <option value="FULL">MATCH FULL</option>
+                  </select>
+                </div>
+              )}
+              {supportsDeferrable(model.dialect) && (
+                <div>
+                  <label className={fieldLabel}>{editorTexts.deferral.label}</label>
+                  <DeferrableSelect
+                    className={inputField}
+                    deferrable={draft.foreignKey.deferrable}
+                    initiallyDeferred={draft.foreignKey.initiallyDeferred}
+                    onChange={(deferral) => updateForeignKey(deferral)}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {supportsConstraintComments(model.dialect) && (
+            <div>
+              <label className={fieldLabel}>{editorTexts.comment}</label>
+              <input
+                value={draft.foreignKey.comment ?? ''}
+                className={inputField}
+                onChange={(event) => updateForeignKey({ comment: event.target.value })}
+              />
+            </div>
+          )}
         </div>
       )}
     </FloatingWindow>

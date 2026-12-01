@@ -31,8 +31,10 @@ const AppToaster: React.FC = () => {
         style: {
           fontSize: '13px',
           fontWeight: 500,
+          maxWidth: '420px',
           borderRadius: '12px',
           padding: '10px 14px',
+          overflowWrap: 'anywhere',
           color: isDark ? '#f4f4f5' : '#18181b',
           background: isDark ? '#18181b' : '#ffffff',
           border: isDark ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid #e4e4e7',

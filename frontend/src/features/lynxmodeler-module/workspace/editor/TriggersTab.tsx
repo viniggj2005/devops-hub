@@ -5,9 +5,11 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { TabProps } from './EditorTypes';
 import { useTranslation } from '../../../i18n/useTranslation';
 import type { ModelTrigger } from '../../../../interfaces/LynxModelerInterfaces';
+import PostgresTriggerOptions from './PostgresTriggerOptions';
 import {
   createTrigger,
   triggerEventsOf,
+  functionSuggestions,
   triggerTimingsOf,
   toggleTriggerEvent,
   triggerForEachOptions,
@@ -30,6 +32,7 @@ const TriggersTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
   const isPostgres = model.dialect === 'postgres';
   const tableColumns = table.columns.map((column) => column.name);
   const availableEvents = triggerEventsOf(model.dialect);
+  const functionListId = `lynx-trigger-functions-${table.id}`;
   const dialectHints = {
     mysql: triggerTexts.mysqlHint,
     oracle: triggerTexts.oracleHint,
@@ -65,6 +68,11 @@ const TriggersTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
 
   return (
     <div className="p-3 space-y-2">
+      <datalist id={functionListId}>
+        {functionSuggestions(model).map((functionName) => (
+          <option key={functionName} value={functionName} />
+        ))}
+      </datalist>
       <p className="text-[11px] text-gray-400 dark:text-zinc-500">{dialectHints[model.dialect]}</p>
       {table.triggers.length === 0 && (
         <p className="text-xs text-gray-400">{editorTexts.noItems}</p>
@@ -150,12 +158,22 @@ const TriggersTab: React.FC<TabProps> = ({ model, table, updateTable }) => {
             </div>
           )}
 
+          {isPostgres && (
+            <PostgresTriggerOptions
+              model={model}
+              table={table}
+              trigger={trigger}
+              onChange={(field, patch) => updateTrigger(triggerPosition, field, patch)}
+            />
+          )}
+
           {isPostgres ? (
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className={fieldLabel}>{triggerTexts.function}</label>
                 <input
                   value={trigger.function ?? ''}
+                  list={functionListId}
                   placeholder={triggerTexts.functionPlaceholder}
                   className={`${compactInput} font-mono`}
                   onChange={(event) =>

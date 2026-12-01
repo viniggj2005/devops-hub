@@ -17,6 +17,8 @@ const (
 	TriggerTimingAfter    = "AFTER"
 	TriggerTimingBefore   = "BEFORE"
 	TriggerTimingInstead  = "INSTEAD OF"
+	MatchFull             = "FULL"
+	DefaultExcludeMethod  = "gist"
 	TriggerForEachStmt    = "STATEMENT"
 )
 
@@ -57,48 +59,84 @@ type ColumnDto struct {
 }
 
 type PrimaryKeyDto struct {
-	Name    string   `json:"name"`
-	Columns []string `json:"columns"`
+	Name              string   `json:"name"`
+	Columns           []string `json:"columns"`
+	Comment           string   `json:"comment,omitempty"`
+	Deferrable        bool     `json:"deferrable,omitempty"`
+	InitiallyDeferred bool     `json:"initiallyDeferred,omitempty"`
 }
 
 type UniqueConstraintDto struct {
-	Name    string   `json:"name"`
-	Columns []string `json:"columns"`
+	Name              string   `json:"name"`
+	Columns           []string `json:"columns"`
+	Comment           string   `json:"comment,omitempty"`
+	Deferrable        bool     `json:"deferrable,omitempty"`
+	InitiallyDeferred bool     `json:"initiallyDeferred,omitempty"`
 }
 
 type CheckConstraintDto struct {
 	Name       string `json:"name"`
+	Comment    string `json:"comment,omitempty"`
 	Expression string `json:"expression"`
+}
+
+type ExcludeElementDto struct {
+	Operator   string `json:"operator"`
+	Expression string `json:"expression"`
+}
+
+type ExcludeConstraintDto struct {
+	Name              string              `json:"name"`
+	Where             string              `json:"where,omitempty"`
+	Method            string              `json:"method,omitempty"`
+	Comment           string              `json:"comment,omitempty"`
+	Elements          []ExcludeElementDto `json:"elements"`
+	Deferrable        bool                `json:"deferrable,omitempty"`
+	InitiallyDeferred bool                `json:"initiallyDeferred,omitempty"`
 }
 
 type ForeignKeyDto struct {
 	Name              string    `json:"name"`
+	Color             string    `json:"color,omitempty"`
+	Match             string    `json:"match,omitempty"`
 	Label             *PointDto `json:"label,omitempty"`
 	Columns           []string  `json:"columns"`
+	Comment           string    `json:"comment,omitempty"`
 	OnDelete          string    `json:"onDelete,omitempty"`
 	OnUpdate          string    `json:"onUpdate,omitempty"`
+	Deferrable        bool      `json:"deferrable,omitempty"`
+	InitiallyDeferred bool      `json:"initiallyDeferred,omitempty"`
 	ReferencedTableID string    `json:"referencedTableId"`
 	ReferencedColumns []string  `json:"referencedColumns"`
 }
 
 type IndexDto struct {
-	Name    string   `json:"name"`
-	Method  string   `json:"method,omitempty"`
-	Unique  bool     `json:"unique"`
-	Columns []string `json:"columns"`
+	Name              string   `json:"name"`
+	Where             string   `json:"where,omitempty"`
+	Method            string   `json:"method,omitempty"`
+	Unique            bool     `json:"unique"`
+	Columns           []string `json:"columns"`
+	Definition        string   `json:"definition,omitempty"`
+	CatalogDefinition string   `json:"-"`
 }
 
 type TriggerDto struct {
-	Name      string   `json:"name"`
-	Body      string   `json:"body,omitempty"`
-	Events    []string `json:"events"`
-	Timing    string   `json:"timing"`
-	ForEach   string   `json:"forEach"`
-	Columns   []string `json:"columns"`
-	Comment   string   `json:"comment,omitempty"`
-	Function  string   `json:"function,omitempty"`
-	Arguments []string `json:"arguments"`
-	Condition string   `json:"condition,omitempty"`
+	Name              string   `json:"name"`
+	Body              string   `json:"body,omitempty"`
+	Events            []string `json:"events"`
+	Timing            string   `json:"timing"`
+	ForEach           string   `json:"forEach"`
+	Columns           []string `json:"columns"`
+	Comment           string   `json:"comment,omitempty"`
+	OldTable          string   `json:"oldTable,omitempty"`
+	NewTable          string   `json:"newTable,omitempty"`
+	Function          string   `json:"function,omitempty"`
+	Arguments         []string `json:"arguments"`
+	Condition         string   `json:"condition,omitempty"`
+	Constraint        bool     `json:"constraint,omitempty"`
+	Deferrable        bool     `json:"deferrable,omitempty"`
+	InitiallyDeferred bool     `json:"initiallyDeferred,omitempty"`
+	ReferencedTableID string   `json:"referencedTableId,omitempty"`
 }
 
 type RuleDto struct {
@@ -111,18 +149,19 @@ type RuleDto struct {
 }
 
 type TableDto struct {
-	ID          string                `json:"id"`
-	Name        string                `json:"name"`
-	Schema      string                `json:"schema"`
-	Comment     string                `json:"comment,omitempty"`
-	Columns     []ColumnDto           `json:"columns"`
-	Indexes     []IndexDto            `json:"indexes"`
-	Checks      []CheckConstraintDto  `json:"checks"`
-	Rules       []RuleDto             `json:"rules"`
-	Uniques     []UniqueConstraintDto `json:"uniques"`
-	Triggers    []TriggerDto          `json:"triggers"`
-	PrimaryKey  *PrimaryKeyDto        `json:"primaryKey,omitempty"`
-	ForeignKeys []ForeignKeyDto       `json:"foreignKeys"`
+	ID          string                 `json:"id"`
+	Name        string                 `json:"name"`
+	Schema      string                 `json:"schema"`
+	Comment     string                 `json:"comment,omitempty"`
+	Columns     []ColumnDto            `json:"columns"`
+	Indexes     []IndexDto             `json:"indexes"`
+	Checks      []CheckConstraintDto   `json:"checks"`
+	Rules       []RuleDto              `json:"rules"`
+	Uniques     []UniqueConstraintDto  `json:"uniques"`
+	Excludes    []ExcludeConstraintDto `json:"excludes"`
+	Triggers    []TriggerDto           `json:"triggers"`
+	PrimaryKey  *PrimaryKeyDto         `json:"primaryKey,omitempty"`
+	ForeignKeys []ForeignKeyDto        `json:"foreignKeys"`
 }
 
 type SequenceDto struct {

@@ -16,13 +16,18 @@ const postgresTriggersQuery = `SELECT n.nspname, c.relname, t.tgname, t.tgtype::
                    FROM unnest(t.tgattr::int2[]) WITH ORDINALITY AS k(attnum, position)
                    JOIN pg_catalog.pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = k.attnum), ''),
        pg_catalog.pg_get_triggerdef(t.oid),
-       COALESCE(pg_catalog.obj_description(t.oid, 'pg_trigger'), '')
+       COALESCE(pg_catalog.obj_description(t.oid, 'pg_trigger'), ''),
+       t.tgconstraint <> 0, t.tgdeferrable, t.tginitdeferred,
+       COALESCE(rn.nspname, ''), COALESCE(rc.relname, ''),
+       COALESCE(t.tgoldtable::text, ''), COALESCE(t.tgnewtable::text, '')
 FROM pg_catalog.pg_trigger t
 JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_catalog.pg_proc p ON p.oid = t.tgfoid
 JOIN pg_catalog.pg_namespace fn ON fn.oid = p.pronamespace
-WHERE NOT t.tgisinternal AND t.tgconstraint = 0 AND c.relkind IN ('r', 'p') AND n.nspname::text = ANY($1::text[])
+LEFT JOIN pg_catalog.pg_class rc ON rc.oid = t.tgconstrrelid
+LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid = rc.relnamespace
+WHERE NOT t.tgisinternal AND c.relkind IN ('r', 'p') AND n.nspname::text = ANY($1::text[])
 ORDER BY n.nspname, c.relname, t.tgname`
 
 const postgresRulesQuery = `SELECT n.nspname, c.relname, r.rulename, r.ev_type::text, r.is_instead,
@@ -97,9 +102,12 @@ func triggerArguments(raw []byte) []string {
 func reversePostgresTriggers(ctx context.Context, db CatalogQuerier, args []any, result *reverseResult) error {
 	return scanEach(ctx, db, postgresTriggersQuery, args, func(rows *sql.Rows) error {
 		var schema, tableName, name, function, columns, definition, comment string
+		var referencedSchema, referencedTable, oldTable, newTable string
+		var isConstraint, deferrable, initiallyDeferred bool
 		var triggerType int
 		var rawArguments []byte
-		if err := rows.Scan(&schema, &tableName, &name, &triggerType, &function, &rawArguments, &columns, &definition, &comment); err != nil {
+		if err := rows.Scan(&schema, &tableName, &name, &triggerType, &function, &rawArguments, &columns, &definition, &comment,
+			&isConstraint, &deferrable, &initiallyDeferred, &referencedSchema, &referencedTable, &oldTable, &newTable); err != nil {
 			return err
 		}
 		table := result.table(schema, tableName)
@@ -124,6 +132,14 @@ func reversePostgresTriggers(ctx context.Context, db CatalogQuerier, args []any,
 			Function:  strings.TrimPrefix(function, lynxmodelerDtos.DefaultPostgresSchema+"."),
 			Arguments: triggerArguments(rawArguments),
 			Condition: condition,
+			OldTable:  oldTable,
+			NewTable:  newTable,
+		}
+		if isConstraint {
+			trigger.Constraint, trigger.Deferrable, trigger.InitiallyDeferred = true, deferrable, initiallyDeferred
+			if referenced := result.table(referencedSchema, referencedTable); referenced != nil {
+				trigger.ReferencedTableID = referenced.ID
+			}
 		}
 		normalizeTrigger(&trigger)
 		table.Triggers = append(table.Triggers, trigger)

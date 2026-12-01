@@ -13,6 +13,7 @@ import PanelLayoutSettings from '../../features/settings/components/PanelLayoutS
 import ThemeProfilesSettings from '../../features/settings/components/ThemeProfilesSettings';
 import TerminalThemeSettings from '../../features/settings/components/TerminalThemeSettings';
 import OctohubColorsSettings from '../../features/settings/components/OctohubColorsSettings';
+import LynxModelerColorsSettings from '../../features/settings/components/LynxModelerColorsSettings';
 import SqlEditorThemeSettings from '../../features/settings/components/SqlEditorThemeSettings';
 import {
   CheckForUpdates,
@@ -25,6 +26,7 @@ import {
   Columns2,
   Database,
   Download,
+  Network,
   Languages,
   GitBranch,
   RefreshCw,
@@ -44,6 +46,7 @@ type SettingsSection =
   | 'theme-profiles'
   | 'terminal-theme'
   | 'octohub-colors'
+  | 'lynxmodeler-colors'
   | 'sql-editor-theme';
 
 type SectionLabelKey = keyof Dictionary['settings']['sections'];
@@ -54,6 +57,7 @@ const sections: { id: SettingsSection; labelKey: SectionLabelKey; icon: LucideIc
   { id: 'theme-profiles', labelKey: 'themeProfiles', icon: SwatchBook },
   { id: 'octohub-colors', labelKey: 'octohubColors', icon: GitBranch },
   { id: 'sql-editor-theme', labelKey: 'sqlEditorTheme', icon: Database },
+  { id: 'lynxmodeler-colors', labelKey: 'lynxModelerColors', icon: Network },
   { id: 'terminal-theme', labelKey: 'terminalTheme', icon: SquareTerminal },
   { id: 'panel-layout', labelKey: 'panelLayout', icon: Columns2 },
   { id: 'language', labelKey: 'language', icon: Languages },
@@ -69,6 +73,7 @@ const sectionContent: Record<SettingsSection, React.ReactNode> = {
   'terminal-theme': <TerminalThemeSettings />,
   'panel-layout': <PanelLayoutSettings />,
   'octohub-colors': <OctohubColorsSettings />,
+  'lynxmodeler-colors': <LynxModelerColorsSettings />,
   'sql-editor-theme': <SqlEditorThemeSettings />,
 };
 

@@ -170,6 +170,7 @@ const createJunctionTable = (model: LynxModel, draft: RelationDraft): RelationRe
     columns: [],
     indexes: [],
     uniques: [],
+    excludes: [],
     triggers: [],
     foreignKeys: [],
     primaryKey: null,

@@ -54,6 +54,9 @@ func (validator *validator) checkTrigger(table *lynxmodelerDtos.TableDto, trigge
 		validator.checkMysqlTrigger(table, trigger)
 		return
 	}
+	if validator.dialect == postgresDialect {
+		validator.checkPostgresTriggerOptions(table, trigger)
+	}
 	if strings.TrimSpace(trigger.Condition) != "" && trigger.ForEach == lynxmodelerDtos.TriggerForEachStmt {
 		validator.reportTrigger("triggerConditionPerStatement", table, "", trigger.Name)
 	}

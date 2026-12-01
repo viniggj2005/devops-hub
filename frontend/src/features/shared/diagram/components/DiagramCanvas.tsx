@@ -6,7 +6,12 @@ import { useTranslation } from '../../../i18n/useTranslation';
 import { Themes, useTheme } from '../../../../hooks/use-theme';
 import { accentClasses } from '../../constants/AccentClasses';
 import { moduleByConfigName } from '../../constants/AppModules';
-import { buildDiagramPalette, noteColorOptions } from '../constants/DiagramPalette';
+import {
+  noteColorOptions,
+  buildDiagramPalette,
+  relationColorOptions,
+  type DiagramPalette,
+} from '../constants/DiagramPalette';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CardinalityGlyph, { GLYPH_HEIGHT, GLYPH_WIDTH } from './CardinalityGlyph';
 import { useGeneralConfigsStore } from '../../../settings/store/GeneralConfigsStore';
@@ -165,6 +170,8 @@ export interface DiagramCanvasProps {
   notes?: DiagramNote[];
   onNotesChange?: (notes: DiagramNote[]) => void;
   onRelationLabelChange?: (relation: DiagramRelation, label: Point | null) => void;
+  onRelationColorChange?: (relation: DiagramRelation, color: string | null) => void;
+  paletteOverrides?: Partial<DiagramPalette>;
 }
 
 const lineStyleOptions: { style: DiagramLineStyle; icon: React.ElementType }[] = [
@@ -227,6 +234,8 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   notes = NO_NOTES,
   onNotesChange,
   onRelationLabelChange,
+  onRelationColorChange,
+  paletteOverrides,
 }) => {
   const { dictionary, formatMessage } = useTranslation();
   const diagramTexts = dictionary.diagram;
@@ -291,9 +300,11 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   const notesRef = useRef(notes);
   const onNotesChangeRef = useRef(onNotesChange);
   const onRelationLabelChangeRef = useRef(onRelationLabelChange);
+  const onRelationColorChangeRef = useRef(onRelationColorChange);
   notesRef.current = notes;
   onNotesChangeRef.current = onNotesChange;
   onRelationLabelChangeRef.current = onRelationLabelChange;
+  onRelationColorChangeRef.current = onRelationColorChange;
   const linkingRef = useRef({ linkSourceKey, onLinkTarget, onLinkCancel });
   linkingRef.current = { linkSourceKey, onLinkTarget, onLinkCancel };
 
@@ -302,12 +313,15 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   const moduleConfig = useGeneralConfigsStore((state) => state.modules[moduleName]);
   const customTheme = moduleConfig.theme === 'custom' ? moduleConfig.customTheme : null;
   const palette = useMemo(
-    () => buildDiagramPalette(theme === Themes.DARK, customTheme, accent),
-    [theme, customTheme, accent]
+    () => ({
+      ...buildDiagramPalette(theme === Themes.DARK, customTheme, accent),
+      ...paletteOverrides,
+    }),
+    [theme, customTheme, accent, paletteOverrides]
   );
   const markerId = `diagram-cardinality-${canvasId}`;
-  const markerOf = (kind: RelationEndKind, active: boolean) =>
-    `${markerId}-${kind}${active ? '-highlight' : ''}`;
+  const markerOf = (kind: RelationEndKind, active: boolean, color?: string | null) =>
+    `${markerId}-${kind}${active ? '-highlight' : color ? `-${color.slice(1)}` : ''}`;
   const patternId = `diagram-dots-${canvasId}`;
 
   const emitLayout = useCallback(() => {
@@ -518,19 +532,7 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       items: [
         ...relationItems,
         ...(relationItems.length ? [{ separator: true }] : []),
-        ...(item && onRelationLabelChange
-          ? [
-              {
-                icon: Tag,
-                label: item.relation.label
-                  ? diagramTexts.relationLabel.hide
-                  : diagramTexts.relationLabel.show,
-                onClick: () =>
-                  onRelationLabelChange(item.relation, item.relation.label ? null : { x: 0, y: 0 }),
-              },
-              { separator: true },
-            ]
-          : []),
+        ...(item ? relationAppearanceItems(item.relation) : []),
         {
           label: diagramTexts.addPoint,
           icon: CirclePlus,
@@ -551,6 +553,54 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
         },
       ],
     });
+  };
+
+  const pickCustomRelationColor = (relation: DiagramRelation) => {
+    const picker = document.createElement('input');
+    picker.type = 'color';
+    picker.value = relation.color || palette.edge;
+    picker.addEventListener(
+      'change',
+      () => onRelationColorChangeRef.current?.(relation, picker.value.toLowerCase()),
+      { once: true }
+    );
+    picker.click();
+  };
+
+  const relationAppearanceItems = (relation: DiagramRelation): ContextMenuItem[] => {
+    const items: ContextMenuItem[] = [];
+    if (onRelationLabelChange) {
+      items.push({
+        icon: Tag,
+        label: relation.label ? diagramTexts.relationLabel.hide : diagramTexts.relationLabel.show,
+        onClick: () => onRelationLabelChange(relation, relation.label ? null : { x: 0, y: 0 }),
+      });
+    }
+    if (onRelationColorChange) {
+      items.push({
+        icon: Palette,
+        label: diagramTexts.relationColor.title,
+        items: [
+          {
+            label: diagramTexts.relationColor.default,
+            disabled: !relation.color,
+            onClick: () => onRelationColorChange(relation, null),
+          },
+          { separator: true },
+          ...relationColorOptions.map((option) => ({
+            label: diagramTexts.relationColor.colors[option.key],
+            disabled: relation.color === option.value,
+            onClick: () => onRelationColorChange(relation, option.value),
+          })),
+          { separator: true },
+          {
+            label: diagramTexts.relationColor.custom,
+            onClick: () => pickCustomRelationColor(relation),
+          },
+        ],
+      });
+    }
+    return items.length ? [...items, { separator: true }] : [];
   };
 
   const openWaypointMenu = (event: React.MouseEvent, edgeKey: string, index: number) => {
@@ -1091,7 +1141,7 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     clone.querySelectorAll('[opacity]').forEach((element) => element.removeAttribute('opacity'));
     clone.querySelectorAll('[data-export-ignore]').forEach((element) => element.remove());
     clone.querySelectorAll('[data-edge-path]').forEach((element) => {
-      element.setAttribute('stroke', palette.edge);
+      element.setAttribute('stroke', element.getAttribute('data-stroke') ?? palette.edge);
       element.setAttribute('stroke-width', '1.4');
       element.setAttribute('marker-start', `url(#${element.getAttribute('data-marker-start')})`);
       element.setAttribute('marker-end', `url(#${element.getAttribute('data-marker-end')})`);
@@ -1128,6 +1178,17 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     }
     return midpoints;
   }, [relations, geometries]);
+
+  const customEdgeColors = useMemo(
+    () => [
+      ...new Set(
+        relations
+          .map(({ relation }) => relation.color)
+          .filter((color): color is string => Boolean(color))
+      ),
+    ],
+    [relations]
+  );
 
   const displayedNotes = noteDraft
     ? notes.map((note) => (note.id === noteDraft.id ? noteDraft : note))
@@ -1347,6 +1408,24 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                 </marker>
               ))
             )}
+            {customEdgeColors.flatMap((color) =>
+              RELATION_END_KINDS.map((kind) => (
+                <marker
+                  key={markerOf(kind, false, color)}
+                  id={markerOf(kind, false, color)}
+                  viewBox={`0 0 ${GLYPH_WIDTH} ${GLYPH_HEIGHT}`}
+                  refX={GLYPH_WIDTH}
+                  refY={GLYPH_HEIGHT / 2}
+                  markerWidth={GLYPH_WIDTH}
+                  markerHeight={GLYPH_HEIGHT}
+                  markerUnits="userSpaceOnUse"
+                  orient="auto-start-reverse"
+                  overflow="visible"
+                >
+                  <CardinalityGlyph kind={kind} color={color} background={palette.canvas} />
+                </marker>
+              ))
+            )}
           </defs>
           <rect data-background width="100%" height="100%" fill={`url(#${patternId})`} />
 
@@ -1369,13 +1448,14 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                     data-edge-path
                     d={geometry.path}
                     fill="none"
-                    stroke={active ? palette.accent : palette.edge}
+                    data-stroke={relation.color || palette.edge}
+                    stroke={active ? palette.accent : relation.color || palette.edge}
                     strokeWidth={selected ? 2.5 : related ? 2.25 : 1.4}
                     opacity={highlighted && !active ? 0.15 : active ? 1 : 0.7}
-                    data-marker-start={markerOf(cardinality.source, false)}
-                    data-marker-end={markerOf(cardinality.target, false)}
-                    markerStart={`url(#${markerOf(cardinality.source, active)})`}
-                    markerEnd={`url(#${markerOf(cardinality.target, active)})`}
+                    data-marker-start={markerOf(cardinality.source, false, relation.color)}
+                    data-marker-end={markerOf(cardinality.target, false, relation.color)}
+                    markerStart={`url(#${markerOf(cardinality.source, active, relation.color)})`}
+                    markerEnd={`url(#${markerOf(cardinality.target, active, relation.color)})`}
                   />
                   <path
                     data-export-ignore
@@ -1433,6 +1513,11 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                   key={`label:${key}`}
                   text={relation.name}
                   accent={palette.accent}
+                  colors={{
+                    fill: palette.labelFill,
+                    text: palette.labelText,
+                    border: relation.color || palette.labelBorder,
+                  }}
                   hint={diagramTexts.relationLabel.hint}
                   active={selectedEdge === key || related}
                   dimmed={Boolean(highlighted && !related)}

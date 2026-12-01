@@ -4,6 +4,7 @@ import type {
   ModelTable,
   ModelColumn,
   ModelLayout,
+  ModelForeignKey,
 } from '../../../interfaces/LynxModelerInterfaces';
 import type {
   DiagramPoint,
@@ -37,11 +38,11 @@ export const formatColumnType = (
 export const relationNameOf = (table: ModelTable, foreignKeyIndex: number) =>
   table.foreignKeys[foreignKeyIndex].name || `fk_${foreignKeyIndex + 1}`;
 
-export const setRelationLabel = (
+export const updateRelation = (
   model: LynxModel,
   tableId: string,
   relationName: string,
-  label: DiagramPoint | null
+  patch: Partial<ModelForeignKey>
 ): LynxModel => ({
   ...model,
   tables: model.tables.map((table) =>
@@ -50,7 +51,7 @@ export const setRelationLabel = (
           ...table,
           foreignKeys: table.foreignKeys.map((foreignKey, foreignKeyIndex) =>
             relationNameOf(table, foreignKeyIndex) === relationName
-              ? { ...foreignKey, label }
+              ? { ...foreignKey, ...patch }
               : foreignKey
           ),
         }
@@ -83,6 +84,7 @@ export function tablesToDiagram(modelTables: ModelTable[]): DatabaseDiagram {
       if (!referenced) return;
       relations.push({
         name: relationNameOf(table, foreignKeyIndex),
+        color: foreignKey.color ?? null,
         label: foreignKey.label ?? null,
         sourceTable: table.name,
         sourceSchema: table.schema,

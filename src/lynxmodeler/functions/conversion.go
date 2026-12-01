@@ -379,6 +379,7 @@ func ConvertModel(model lynxmodelerDtos.ModelDto, targetDialect string) (lynxmod
 				index.Method = ""
 			}
 		}
+		adjustConstraintOptions(table, target, report)
 		for _, trigger := range table.Triggers {
 			report("triggerRemoved", table.Name, "", map[string]string{"name": trigger.Name})
 		}

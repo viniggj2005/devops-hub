@@ -12,6 +12,7 @@ const actionNone = "NO ACTION"
 
 type ddlWriter struct {
 	types      []lynxmodelerDtos.UserTypeDto
+	tables     map[string]*lynxmodelerDtos.TableDto
 	dialect    *Dialect
 	statements []string
 }
@@ -94,12 +95,21 @@ func (writer *ddlWriter) createTable(table *lynxmodelerDtos.TableDto) {
 	for _, column := range table.Columns {
 		lines = append(lines, writer.columnDefinition(column))
 	}
-	if table.PrimaryKey != nil && len(table.PrimaryKey.Columns) > 0 {
-		lines = append(lines, writer.constraintPrefix(table.PrimaryKey.Name)+"PRIMARY KEY ("+writer.quotedList(table.PrimaryKey.Columns)+")")
+	if primaryKey := table.PrimaryKey; primaryKey != nil && len(primaryKey.Columns) > 0 {
+		lines = append(lines, writer.constraintPrefix(primaryKey.Name)+"PRIMARY KEY ("+writer.quotedList(primaryKey.Columns)+")"+
+			writer.deferrableClause(primaryKey.Deferrable, primaryKey.InitiallyDeferred))
 	}
 	for _, unique := range table.Uniques {
 		if len(unique.Columns) > 0 {
-			lines = append(lines, writer.constraintPrefix(unique.Name)+"UNIQUE ("+writer.quotedList(unique.Columns)+")")
+			lines = append(lines, writer.constraintPrefix(unique.Name)+"UNIQUE ("+writer.quotedList(unique.Columns)+")"+
+				writer.deferrableClause(unique.Deferrable, unique.InitiallyDeferred))
+		}
+	}
+	if writer.dialect == postgresDialect {
+		for _, exclude := range table.Excludes {
+			if len(exclude.Elements) > 0 {
+				lines = append(lines, writer.excludeClause(table, exclude))
+			}
 		}
 	}
 	for _, check := range table.Checks {
@@ -128,9 +138,18 @@ func (writer *ddlWriter) comments(table *lynxmodelerDtos.TableDto) {
 			writer.add("COMMENT ON COLUMN " + tableName + "." + writer.dialect.QuoteIdentifier(column.Name) + " IS " + sqlLiteral(column.Comment))
 		}
 	}
+	writer.tableConstraintComments(table)
+}
+
+func indexDefinition(index lynxmodelerDtos.IndexDto) string {
+	return strings.TrimSpace(strings.TrimRight(strings.TrimSpace(index.Definition), ";"))
 }
 
 func (writer *ddlWriter) createIndex(table *lynxmodelerDtos.TableDto, index lynxmodelerDtos.IndexDto) {
+	if definition := indexDefinition(index); definition != "" {
+		writer.add(definition)
+		return
+	}
 	if len(index.Columns) == 0 {
 		return
 	}
@@ -150,7 +169,21 @@ func (writer *ddlWriter) createIndex(table *lynxmodelerDtos.TableDto, index lynx
 	if writer.dialect == postgresDialect && method != "" && method != "BTREE" {
 		statement += " USING " + strings.ToLower(method)
 	}
-	writer.add(statement + " (" + writer.indexElements(table, index.Columns) + ")")
+	statement += " (" + writer.indexElements(table, index.Columns) + ")"
+	if where := strings.TrimSpace(index.Where); where != "" && writer.dialect == postgresDialect {
+		statement += " WHERE " + where
+	}
+	writer.add(statement)
+}
+
+func IndexStatement(dialectName string, table lynxmodelerDtos.TableDto, index lynxmodelerDtos.IndexDto) (string, error) {
+	dialect, supported := DialectByName(dialectName)
+	if !supported {
+		return "", errUnsupportedDialect.With("dialect", dialectName)
+	}
+	writer := &ddlWriter{dialect: dialect}
+	writer.createIndex(&table, index)
+	return strings.Join(writer.statements, "\n"), nil
 }
 
 func (writer *ddlWriter) addForeignKey(table *lynxmodelerDtos.TableDto, foreignKey lynxmodelerDtos.ForeignKeyDto, referenced *lynxmodelerDtos.TableDto) {
@@ -159,6 +192,9 @@ func (writer *ddlWriter) addForeignKey(table *lynxmodelerDtos.TableDto, foreignK
 		"FOREIGN KEY (" + writer.quotedList(foreignKey.Columns) + ")" +
 		" REFERENCES " + writer.dialect.QualifiedName(referenced.Schema, referenced.Name) +
 		" (" + writer.quotedList(foreignKey.ReferencedColumns) + ")"
+	if foreignKey.Match == lynxmodelerDtos.MatchFull && writer.dialect == postgresDialect {
+		statement += " MATCH FULL"
+	}
 	onDelete := strings.ToUpper(strings.TrimSpace(foreignKey.OnDelete))
 	if onDelete != "" && onDelete != actionNone && writer.dialect.deleteActions[onDelete] {
 		statement += " ON DELETE " + onDelete
@@ -167,7 +203,10 @@ func (writer *ddlWriter) addForeignKey(table *lynxmodelerDtos.TableDto, foreignK
 	if onUpdate != "" && onUpdate != actionNone && writer.dialect.supportsOnUpdate {
 		statement += " ON UPDATE " + onUpdate
 	}
-	writer.add(statement)
+	writer.add(statement + writer.deferrableClause(foreignKey.Deferrable, foreignKey.InitiallyDeferred))
+	if foreignKey.Comment != "" {
+		writer.constraintComment(table, foreignKey.Name, foreignKey.Comment)
+	}
 }
 
 func (writer *ddlWriter) createSequence(sequence lynxmodelerDtos.SequenceDto) {
@@ -306,8 +345,8 @@ func GenerateDdl(model lynxmodelerDtos.ModelDto) (string, error) {
 	if !supported {
 		return "", errUnsupportedDialect.With("dialect", model.Dialect)
 	}
-	writer := &ddlWriter{dialect: dialect, types: model.Types}
 	tables := tablesByID(model)
+	writer := &ddlWriter{dialect: dialect, types: model.Types, tables: tables}
 
 	writer.statements = append(writer.statements, "-- LynxModeler · "+model.Name+" · "+dialect.name)
 

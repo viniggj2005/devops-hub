@@ -4,6 +4,7 @@ import { useTranslation } from '../../../i18n/useTranslation';
 import { type TabProps, typeListId, parseOptionalNumber } from './EditorTypes';
 import { accentLink, compactInput, iconButton, toggleChip } from '../../components/FormStyles';
 import { createColumn, removeColumn, renameColumn } from '../../functions/ModelEditing';
+import { defaultListId, defaultSuggestions } from '../../functions/DefaultSuggestions';
 import type { ModelColumn, ModelTable } from '../../../../interfaces/LynxModelerInterfaces';
 
 const headerCell =
@@ -90,7 +91,9 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
           </thead>
           <tbody>
             {table.columns.map((column, columnPosition) => {
-              const supportsScale = findCatalogType(column.dataType)?.scale ?? true;
+              const catalogType = findCatalogType(column.dataType);
+              const supportsScale = catalogType?.scale ?? true;
+              const supportsLength = catalogType?.length !== 'none';
               return (
                 <tr key={column.id} className="align-middle">
                   <td className="px-1">
@@ -120,8 +123,9 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
                     <input
                       inputMode="numeric"
                       title={editorTexts.length}
+                      disabled={!supportsLength && column.length == null}
                       value={column.length ?? ''}
-                      className={`${compactInput} text-right`}
+                      className={`${compactInput} text-right disabled:opacity-30`}
                       onChange={(event) =>
                         updateColumn(column.id, 'length', {
                           length: parseOptionalNumber(event.target.value),
@@ -180,8 +184,9 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
                   <td className="px-1">
                     <input
                       disabled={column.identity}
-                      title={editorTexts.defaultValue}
+                      title={editorTexts.defaultHint}
                       value={column.defaultValue ?? ''}
+                      list={defaultListId(column.id)}
                       className={`${compactInput} font-mono disabled:opacity-30`}
                       onChange={(event) =>
                         updateColumn(column.id, 'defaultValue', {
@@ -189,6 +194,11 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
                         })
                       }
                     />
+                    <datalist id={defaultListId(column.id)}>
+                      {defaultSuggestions(model, column, catalog).map((suggestion) => (
+                        <option key={suggestion} value={suggestion} />
+                      ))}
+                    </datalist>
                   </td>
                   <td className="px-1">
                     <input

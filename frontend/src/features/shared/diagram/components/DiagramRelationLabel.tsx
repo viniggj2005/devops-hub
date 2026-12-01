@@ -1,6 +1,6 @@
 import React from 'react';
 import { measureText } from '../functions/DiagramLayout';
-import { noteColors } from '../constants/DiagramPalette';
+import type { NoteColors } from '../constants/DiagramPalette';
 import type { DiagramPoint } from '../../../../interfaces/DiagramInterfaces';
 
 const LABEL_FONT = '11px ui-sans-serif, system-ui, sans-serif';
@@ -13,6 +13,7 @@ interface DiagramRelationLabelProps {
   active: boolean;
   dimmed: boolean;
   accent: string;
+  colors: NoteColors;
   position: DiagramPoint;
   onDoubleClick: () => void;
   onMouseDown: (event: React.MouseEvent) => void;
@@ -25,12 +26,12 @@ const DiagramRelationLabel: React.FC<DiagramRelationLabelProps> = ({
   active,
   dimmed,
   accent,
+  colors,
   position,
   onMouseDown,
   onContextMenu,
   onDoubleClick,
 }) => {
-  const colors = noteColors.yellow;
   const width = measureText(text, LABEL_FONT) + LABEL_PADDING_X * 2;
 
   return (

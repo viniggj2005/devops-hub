@@ -90,7 +90,11 @@ const TableWindow: React.FC<WindowProps<'table'>> = ({ editorWindow, initialRect
     columns: table.columns.length,
     indexes: table.indexes.length,
     relations: table.foreignKeys.length,
-    constraints: table.uniques.length + table.checks.length + (table.primaryKey ? 1 : 0),
+    constraints:
+      table.uniques.length +
+      table.checks.length +
+      table.excludes.length +
+      (table.primaryKey ? 1 : 0),
   };
   const schemaOptions = schemaNamesOf(model);
   const isPostgres = model.dialect === 'postgres';
