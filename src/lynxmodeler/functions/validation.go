@@ -193,12 +193,15 @@ func (validator *validator) checkObjectNames(model lynxmodelerDtos.ModelDto) {
 	}
 	for _, table := range model.Tables {
 		indexScope := "index:" + table.Schema
+		if validator.dialect == mysqlDialect {
+			indexScope = "index:" + table.Schema + "." + table.Name
+		}
 		constraintScope := "constraint:" + table.Schema
 		if validator.dialect == postgresDialect {
 			constraintScope = "constraint:" + table.Schema + "." + table.Name
 		}
 		indexBacked := []string{}
-		if table.PrimaryKey != nil {
+		if table.PrimaryKey != nil && validator.dialect != mysqlDialect {
 			indexBacked = append(indexBacked, table.PrimaryKey.Name)
 		}
 		for _, unique := range table.Uniques {
@@ -221,6 +224,16 @@ func (validator *validator) checkObjectNames(model lynxmodelerDtos.ModelDto) {
 		for _, index := range table.Indexes {
 			validator.checkIdentifier(index.Name, table.Name, "")
 			register(indexScope, index.Name, table.Name)
+		}
+		triggerScope := "trigger:" + table.Schema
+		if validator.dialect == postgresDialect {
+			triggerScope = "trigger:" + table.Schema + "." + table.Name
+		}
+		for _, trigger := range table.Triggers {
+			register(triggerScope, trigger.Name, table.Name)
+		}
+		for _, rule := range table.Rules {
+			register("rule:"+table.Schema+"."+table.Name, rule.Name, table.Name)
 		}
 	}
 }
@@ -339,8 +352,12 @@ func ValidateModel(model lynxmodelerDtos.ModelDto) ([]lynxmodelerDtos.IssueDto, 
 		for _, foreignKey := range table.ForeignKeys {
 			validator.checkForeignKey(table, foreignKey, tables)
 		}
+		validator.checkTriggersAndRules(table)
 	}
 	validator.checkTypes(model, seenTables)
 	validator.checkObjectNames(model)
+	if dialect == mysqlDialect {
+		validator.checkMysqlModel(model)
+	}
 	return validator.issues, nil
 }

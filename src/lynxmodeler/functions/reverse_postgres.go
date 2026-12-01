@@ -213,6 +213,8 @@ func reversePostgres(ctx context.Context, db CatalogQuerier, modelName string, s
 		reversePostgresColumns,
 		reversePostgresConstraints,
 		reversePostgresIndexes,
+		reversePostgresTriggers,
+		reversePostgresRules,
 	}
 	for _, step := range steps {
 		if err := step(ctx, db, args, result); err != nil {

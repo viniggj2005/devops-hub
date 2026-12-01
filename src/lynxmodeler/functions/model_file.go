@@ -24,6 +24,43 @@ func NewID() string {
 	return hex.EncodeToString(bytes)
 }
 
+var anchorSides = map[string]bool{"top": true, "left": true, "right": true, "bottom": true}
+
+func validAnchor(anchor *lynxmodelerDtos.EdgeAnchorDto) *lynxmodelerDtos.EdgeAnchorDto {
+	if anchor == nil || !anchorSides[anchor.Side] {
+		return nil
+	}
+	if anchor.Offset != nil && (*anchor.Offset < 0 || *anchor.Offset > 1) {
+		return nil
+	}
+	return anchor
+}
+
+func normalizeAnchors(anchors map[string]lynxmodelerDtos.EdgeAnchorsDto) {
+	for edgeKey, edgeAnchors := range anchors {
+		edgeAnchors.Source = validAnchor(edgeAnchors.Source)
+		edgeAnchors.Target = validAnchor(edgeAnchors.Target)
+		if edgeAnchors.Source == nil && edgeAnchors.Target == nil {
+			delete(anchors, edgeKey)
+			continue
+		}
+		anchors[edgeKey] = edgeAnchors
+	}
+}
+
+var noteColors = wordSet([]string{lynxmodelerDtos.NoteColorDefault, "blue", "green", "pink", "gray"})
+
+func normalizeNote(note *lynxmodelerDtos.NoteDto) {
+	if note.ID == "" {
+		note.ID = NewID()
+	}
+	if !noteColors[note.Color] {
+		note.Color = lynxmodelerDtos.NoteColorDefault
+	}
+	note.Width = max(note.Width, lynxmodelerDtos.NoteMinWidth)
+	note.Height = max(note.Height, lynxmodelerDtos.NoteMinHeight)
+}
+
 func NormalizeModel(model *lynxmodelerDtos.ModelDto) {
 	model.Format = lynxmodelerDtos.ModelFormat
 	model.Version = lynxmodelerDtos.ModelFormatVersion
@@ -42,6 +79,12 @@ func NormalizeModel(model *lynxmodelerDtos.ModelDto) {
 	if model.Schemas == nil {
 		model.Schemas = []string{}
 	}
+	if model.Notes == nil {
+		model.Notes = []lynxmodelerDtos.NoteDto{}
+	}
+	for noteIndex := range model.Notes {
+		normalizeNote(&model.Notes[noteIndex])
+	}
 	if model.Layout.LineStyle == "" {
 		model.Layout.LineStyle = "curved"
 	}
@@ -51,6 +94,7 @@ func NormalizeModel(model *lynxmodelerDtos.ModelDto) {
 	if model.Layout.Anchors == nil {
 		model.Layout.Anchors = map[string]lynxmodelerDtos.EdgeAnchorsDto{}
 	}
+	normalizeAnchors(model.Layout.Anchors)
 	if model.Layout.Positions == nil {
 		model.Layout.Positions = map[string]lynxmodelerDtos.PointDto{}
 	}
@@ -73,6 +117,20 @@ func NormalizeModel(model *lynxmodelerDtos.ModelDto) {
 		}
 		if table.ForeignKeys == nil {
 			table.ForeignKeys = []lynxmodelerDtos.ForeignKeyDto{}
+		}
+		if table.Rules == nil {
+			table.Rules = []lynxmodelerDtos.RuleDto{}
+		}
+		if table.Triggers == nil {
+			table.Triggers = []lynxmodelerDtos.TriggerDto{}
+		}
+		for triggerIndex := range table.Triggers {
+			normalizeTrigger(&table.Triggers[triggerIndex])
+		}
+		for ruleIndex := range table.Rules {
+			if table.Rules[ruleIndex].Commands == nil {
+				table.Rules[ruleIndex].Commands = []string{}
+			}
 		}
 		for columnIndex := range table.Columns {
 			if table.Columns[columnIndex].ID == "" {

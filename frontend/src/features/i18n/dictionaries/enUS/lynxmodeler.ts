@@ -1,6 +1,7 @@
 export const lynxmodeler = {
   dialects: {
     oracle: 'Oracle',
+    mysql: 'MySQL / MariaDB',
     postgres: 'PostgreSQL',
   },
   navbar: {
@@ -34,6 +35,7 @@ export const lynxmodeler = {
     noFolder: 'Choose when saving',
     postgresHint: 'Schemas, native types such as jsonb and uuid, GIN/GiST indexes.',
     oracleHint: 'NUMBER/VARCHAR2 types, identity columns and bitmap indexes.',
+    mysqlHint: 'Inline column enums, AUTO_INCREMENT and FULLTEXT indexes.',
   },
   workspace: {
     save: 'Save',
@@ -42,7 +44,7 @@ export const lynxmodeler = {
     saveAs: 'Save as…',
     close: 'Close model',
     addTable: 'New table',
-    convert: 'Convert to {dialect}',
+    convertDialect: 'Convert dialect',
     ddl: 'DDL',
     diff: 'Diff',
     types: 'Types',
@@ -65,7 +67,7 @@ export const lynxmodeler = {
     import: 'Import',
     export: 'Export',
     importHint: 'Create a new model from a database (reverse engineering)',
-    exportHint: 'Run the full model DDL on a TalpaDB database',
+    exportHint: 'Save as .lynx, .dbm or .sql, or run the DDL on a TalpaDB database',
     linkHints: {
       oneToOne:
         'Click the table that will receive the foreign key to {table} (1:1) · Esc or click the background to cancel',
@@ -106,7 +108,7 @@ export const lynxmodeler = {
     deleteRelation: 'Delete relationship',
     relationship: 'Relationship',
     relationDialog: 'Open relationship window…',
-    exportToDatabase: 'Export to database…',
+    exportToDatabase: 'Export…',
   },
   editor: {
     name: 'Name',
@@ -137,6 +139,8 @@ export const lynxmodeler = {
       indexes: 'Indexes',
       relations: 'Relationships',
       constraints: 'Constraints',
+      triggers: 'Triggers',
+      rules: 'Rules',
     },
     flags: {
       PK: 'Primary key',
@@ -153,6 +157,42 @@ export const lynxmodeler = {
     noColumns: 'No columns.',
     noItems: 'No items.',
     columnsHint: 'Comma separated columns; indexes also accept expressions.',
+    trigger: {
+      add: 'Add trigger',
+      timing: 'Timing',
+      events: 'Events',
+      body: 'PL/SQL body',
+      function: 'Function',
+      arguments: 'Arguments',
+      condition: 'Condition (WHEN)',
+      updateColumns: 'UPDATE OF columns (empty = any column)',
+      functionPlaceholder: 'schema.function',
+      argumentsPlaceholder: 'Comma separated',
+      conditionPlaceholder: 'NEW.status IS DISTINCT FROM OLD.status',
+      postgresHint:
+        'The function must exist in the database and return trigger; the model does not create it.',
+      oracleHint: 'The body is the PL/SQL block run by the trigger (BEGIN … END;).',
+      mysqlHint:
+        'One event per trigger, always FOR EACH ROW. Use NEW and OLD in the body (BEGIN … END).',
+      forEach: { ROW: 'Row', STATEMENT: 'Statement' },
+      forEachHints: {
+        ROW: 'FOR EACH ROW: runs once per affected row',
+        STATEMENT: 'FOR EACH STATEMENT: runs once per statement',
+      },
+    },
+    rule: {
+      add: 'Add rule',
+      event: 'Event',
+      also: 'ALSO',
+      instead: 'INSTEAD',
+      commands: 'Commands',
+      condition: 'Condition (WHERE)',
+      conditionPlaceholder: 'NEW.total > 0',
+      commandsPlaceholder: 'One command per line, separated by ;. Empty = DO NOTHING',
+      alsoHint: 'DO ALSO: runs the commands in addition to the original operation',
+      insteadHint: 'DO INSTEAD: runs the commands in place of the original operation',
+      hint: 'Rules rewrite INSERT, UPDATE or DELETE on the table (PostgreSQL only).',
+    },
     actions: {
       none: 'Default',
       CASCADE: 'CASCADE',
@@ -225,6 +265,7 @@ export const lynxmodeler = {
     deleteTitle: 'Delete type',
     deleteMessage: 'Delete the type {name}? {count} column(s) still use it.',
     oracleHint: 'Oracle only supports object (composite) types.',
+    mysqlHint: 'MySQL/MariaDB only has enums, written inline in the column as ENUM(...).',
   },
   schemas: {
     title: 'Schemas',
@@ -269,6 +310,8 @@ export const lynxmodeler = {
       sequence: 'Sequence',
       primaryKey: 'Primary key',
       foreignKey: 'Foreign key',
+      trigger: 'Trigger',
+      rule: 'Rule',
     },
     properties: {
       enum: 'enum',
@@ -336,7 +379,7 @@ export const lynxmodeler = {
       duplicateTable: 'The table {table} is duplicated',
       tableWithoutColumns: 'The table {table} has no columns',
       tableWithoutPrimaryKey: 'The table {table} has no primary key',
-      arrayConverted: 'The array {type} became CLOB',
+      arrayConverted: 'The array {type} became {to}',
       typeConvertedWithLoss: '{from} became {to}; check that it fits',
       typeNotConverted: 'The type {type} has no known equivalent and was kept',
       defaultNotConverted: 'The default {value} was kept as is; review it',
@@ -376,6 +419,44 @@ export const lynxmodeler = {
       foreignKeyOutsideScope:
         'The foreign key {constraint} points to {table}, which is outside the schemas read, and was skipped',
       indexSkipped: 'The index {index} uses expressions and was skipped',
+      generatedColumn:
+        'The column {column} is generated (GENERATED) and was read as a regular column',
+      checksSkipped: 'Could not read the database checks: {error}',
+      arraysUnsupported: 'The column {column} is an array, which MySQL/MariaDB does not support',
+      autoIncrementNotKey:
+        'The AUTO_INCREMENT column {column} must be the first column of a key or index',
+      multipleAutoIncrement: 'The table {table} has more than one AUTO_INCREMENT column',
+      triggerSingleEvent:
+        'The trigger {name} has more than one event; MySQL/MariaDB allows one event per trigger',
+      triggerStatementUnsupported:
+        'The trigger {name} uses FOR EACH STATEMENT, which MySQL/MariaDB does not support',
+      triggerConditionUnsupported:
+        'The trigger {name} has a WHEN condition; in MySQL/MariaDB use an IF inside the body',
+      triggerColumnsUnsupported:
+        'The trigger {name} lists columns (UPDATE OF), which MySQL/MariaDB does not support',
+      sequencesUnsupported: 'The model has sequences, which do not exist in this dialect',
+      schemasMerged: 'The schemas {schemas} were merged into the connection database',
+      sequenceRemoved: 'The sequence {name} does not exist in the target dialect and was removed',
+      constraintRenamed:
+        'The constraint {from} was renamed to {to} because the name was repeated in the database',
+      triggerNameRequired: 'There is a trigger without a name',
+      triggerEventsRequired: 'The trigger {name} has no events',
+      triggerFunctionRequired: 'The trigger {name} has no function',
+      triggerBodyRequired: 'The trigger {name} has no PL/SQL body',
+      triggerInsteadOfTable: 'The trigger {name} uses INSTEAD OF, which only applies to views',
+      triggerTruncateUnsupported:
+        'The trigger {name} uses TRUNCATE, which this dialect does not support',
+      triggerTruncatePerRow: 'The trigger {name} uses TRUNCATE, which requires FOR EACH STATEMENT',
+      triggerConditionPerStatement:
+        'The trigger {name} has a WHEN condition, which requires FOR EACH ROW',
+      triggerColumnsWithoutUpdate: 'The trigger {name} lists columns but has no UPDATE event',
+      triggerColumnMissing: 'The trigger {name} uses the column {column}, which does not exist',
+      triggerRemoved: 'The trigger {name} does not exist in the target dialect and was removed',
+      triggerNotSupported: 'The trigger {name} uses features not supported yet and was skipped',
+      ruleNameRequired: 'There is a rule without a name',
+      ruleEventRequired: 'The rule {name} has no event',
+      rulesUnsupported: 'Rules only exist in PostgreSQL',
+      ruleRemoved: 'The rule {name} does not exist in the target dialect and was removed',
     },
   },
   draft: {
@@ -431,10 +512,18 @@ export const lynxmodeler = {
       'Failed after {executed} of {total} statement(s); the previous ones were already applied',
     resultOk: '{executed} statement(s) executed successfully',
     dismiss: 'Close',
-    exportTitle: 'Export to database',
+    exportTitle: 'Export model',
     export: 'Export',
     exportHint:
       'Runs the full DDL (CREATE). For a database that already has the tables, use Diff with the Database option.',
+    dbmPostgresOnly: 'The pgModeler format only supports PostgreSQL',
+    exportFileFailed: 'Error exporting: {error}',
+    runOnDatabase: 'Run on database',
+    fileExported: 'File saved to {path}',
+    exportLynx: 'LynxModeler (.lynx)',
+    saveAsFile: 'Save as file',
+    exportDbm: 'pgModeler (.dbm)',
+    exportSql: 'SQL script (.sql)',
     openDiff: 'Open diff',
     close: 'Close',
     importTitle: 'Import from database',
@@ -464,6 +553,7 @@ export const lynxmodeler = {
   },
   convert: {
     title: 'Convert dialect',
+    target: 'Convert to',
     apply: 'Convert',
     description:
       'The model will be converted from {from} to {to}. You can undo it later with Ctrl+Z.',

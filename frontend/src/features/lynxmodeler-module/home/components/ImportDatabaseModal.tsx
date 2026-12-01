@@ -43,7 +43,7 @@ const ImportDatabaseModal: React.FC<ImportDatabaseModalProps> = ({ isOpen, onClo
             withSchemas
             value={target}
             onChange={setTarget}
-            dialects={['postgres', 'oracle']}
+            dialects={['postgres', 'oracle', 'mysql']}
           />
         )}
       </div>

@@ -119,8 +119,10 @@ const TypesWindow: React.FC<WindowProps<'types'>> = ({ editorWindow, initialRect
                 <Plus className="w-3.5 h-3.5" /> {typeTexts.add[kind]}
               </button>
             ))}
-            {model.dialect === 'oracle' && (
-              <p className="px-2 pt-1 text-[10px] text-gray-400">{typeTexts.oracleHint}</p>
+            {model.dialect !== 'postgres' && (
+              <p className="px-2 pt-1 text-[10px] text-gray-400">
+                {model.dialect === 'oracle' ? typeTexts.oracleHint : typeTexts.mysqlHint}
+              </p>
             )}
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-0.5">

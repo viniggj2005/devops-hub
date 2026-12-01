@@ -15,6 +15,7 @@ import type {
   DatabaseTarget,
   ConversionResult,
   DatabaseDiffResult,
+  ModelExportFormat,
   DatabaseDiffOptions,
 } from '../../../interfaces/LynxModelerInterfaces';
 
@@ -79,6 +80,14 @@ export const LynxModelerServices = {
 
   async saveTextFile(token: string, defaultFilename: string, content: string): Promise<string> {
     return LynxModelerApi.SaveTextFile(token, defaultFilename, content);
+  },
+
+  async exportModelFile(
+    token: string,
+    model: LynxModel,
+    format: ModelExportFormat
+  ): Promise<string> {
+    return LynxModelerApi.ExportModelFile(token, toModelDto(model), format);
   },
 
   async listRecentModels(token: string): Promise<RecentModel[]> {

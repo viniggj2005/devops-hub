@@ -37,6 +37,7 @@ export const createEmptyModel = (name: string, dialect: LynxDialect): LynxModel 
   types: [],
   tables: [],
   schemas: [],
+  notes: [],
   sequences: [],
   preserved: [],
   format: 'lynxmodeler',
@@ -65,8 +66,8 @@ const identifierColumn = (dialect: LynxDialect): ModelColumn => ({
   name: 'id',
   notNull: true,
   identity: true,
-  dataType: dialect === 'postgres' ? 'bigint' : 'NUMBER',
-  length: dialect === 'postgres' ? null : 19,
+  dataType: dialect === 'oracle' ? 'NUMBER' : 'bigint',
+  length: dialect === 'oracle' ? 19 : null,
 });
 
 export const createColumn = (table: ModelTable, dialect: LynxDialect): ModelColumn => ({
@@ -77,7 +78,7 @@ export const createColumn = (table: ModelTable, dialect: LynxDialect): ModelColu
     'column',
     table.columns.map((column) => column.name)
   ),
-  dataType: dialect === 'postgres' ? 'varchar' : 'VARCHAR2',
+  dataType: dialect === 'oracle' ? 'VARCHAR2' : 'varchar',
   length: 255,
 });
 
@@ -90,9 +91,11 @@ export const createTable = (model: LynxModel, schema?: string): ModelTable => {
     name,
     id: generateId(),
     schema: schema ?? defaultSchemaOf(model.dialect),
+    rules: [],
     checks: [],
     uniques: [],
     indexes: [],
+    triggers: [],
     foreignKeys: [],
     columns: [identifierColumn(model.dialect)],
     primaryKey: { name: `${name}_pk`, columns: ['id'] },
@@ -160,6 +163,10 @@ export const renameColumn = (
         ...index,
         columns: renameInList(index.columns, previousName, nextName),
       })),
+      triggers: table.triggers.map((trigger) => ({
+        ...trigger,
+        columns: renameInList(trigger.columns, previousName, nextName),
+      })),
     };
   }),
 });
@@ -196,6 +203,10 @@ export const removeColumn = (model: LynxModel, tableId: string, columnName: stri
       indexes: table.indexes
         .map((index) => ({ ...index, columns: withoutName(index.columns, columnName) }))
         .filter((index) => index.columns.length > 0),
+      triggers: table.triggers.map((trigger) => ({
+        ...trigger,
+        columns: withoutName(trigger.columns, columnName),
+      })),
     };
   }),
 });
@@ -244,8 +255,10 @@ export const duplicateTable = (
     primaryKey: source.primaryKey
       ? { name: `${name}_pk`, columns: [...source.primaryKey.columns] }
       : null,
+    rules: [],
     uniques: [],
     indexes: [],
+    triggers: [],
     foreignKeys: [],
   };
   table.columns = table.columns.map((column) => ({ ...column, id: generateId() }));

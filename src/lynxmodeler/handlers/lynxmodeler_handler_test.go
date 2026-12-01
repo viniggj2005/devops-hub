@@ -119,7 +119,7 @@ func TestGenerateDdlRequiresSession(test *testing.T) {
 	if err != nil || !strings.Contains(result.Sql, "LynxModeler") {
 		test.Fatalf("unexpected ddl result: %+v (%v)", result, err)
 	}
-	if _, err := handler.GetTypeCatalog(token, "mysql"); err == nil {
+	if _, err := handler.GetTypeCatalog(token, "sqlite"); err == nil {
 		test.Error("expected unsupported dialect error")
 	}
 }

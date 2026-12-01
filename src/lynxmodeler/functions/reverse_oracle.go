@@ -137,6 +137,7 @@ func reverseOracle(ctx context.Context, db CatalogQuerier, modelName string, sch
 		reverseOracleColumns,
 		reverseOracleConstraints,
 		reverseOracleSequences,
+		reverseOracleTriggers,
 	}
 	for _, step := range steps {
 		if err := step(ctx, db, args, result); err != nil {

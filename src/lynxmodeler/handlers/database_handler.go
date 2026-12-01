@@ -21,6 +21,7 @@ var (
 )
 
 var engineDialects = map[string]string{
+	talpadbFunctions.EngineMysql:    lynxmodelerDtos.DialectMysql,
 	talpadbFunctions.EngineOracle:   lynxmodelerDtos.DialectOracle,
 	talpadbFunctions.EnginePostgres: lynxmodelerDtos.DialectPostgres,
 }
@@ -53,7 +54,7 @@ func (handlerStruct *LynxModelerHandlerStruct) openTarget(ctx context.Context, t
 	dialect, supported := engineDialects[opened.Engine.Name()]
 	if !supported {
 		_ = opened.DB.Close()
-		return nil, appErrors.New("lynxmodeler.reverseUnsupported", "a engenharia reversa está disponível apenas para PostgreSQL e Oracle (esta conexão é {engine})").With("engine", opened.Engine.Label())
+		return nil, appErrors.New("lynxmodeler.reverseUnsupported", "a engenharia reversa está disponível apenas para PostgreSQL, Oracle e MySQL/MariaDB (esta conexão é {engine})").With("engine", opened.Engine.Label())
 	}
 	return &openedTarget{OpenedDatabase: opened, dialect: dialect}, nil
 }

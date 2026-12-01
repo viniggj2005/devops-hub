@@ -1,3 +1,4 @@
+import toast from 'react-hot-toast';
 import type { WindowProps } from './WindowTypes';
 import IssueList from '../components/IssueList';
 import React, { useEffect, useRef, useState } from 'react';
@@ -7,20 +8,27 @@ import { useLynxModelerStore } from '../../LynxModelerStore';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { diffWindow } from '../../functions/EditorWindows';
 import { useDatabaseApply } from '../../hooks/useDatabaseApply';
-import { DatabaseBackup, Loader2, Play, TriangleAlert } from 'lucide-react';
+import { Play, Loader2, FileCode2, FileDown, TriangleAlert, DatabaseBackup } from 'lucide-react';
 import { errorMessage } from '../../../shared/functions/ErrorMessage';
 import { LynxModelerServices } from '../../services/LynxModelerServices';
 import DatabaseTargetPicker from '../../components/DatabaseTargetPicker';
 import FloatingWindow from '../../../shared/components/windows/FloatingWindow';
-import { primaryButton, secondaryButton } from '../../components/FormStyles';
+import { sectionTitle, primaryButton, secondaryButton } from '../../components/FormStyles';
 import type {
   DdlResult,
   ApplyResult,
   DatabaseTarget,
+  ModelExportFormat,
 } from '../../../../interfaces/LynxModelerInterfaces';
 import SqlEditor, {
   type SqlEditorHandle,
 } from '../../../talpadb-module/workspace/query/components/SqlEditor';
+
+const fileFormats: { format: ModelExportFormat; icon: typeof FileDown }[] = [
+  { format: 'lynx', icon: FileDown },
+  { format: 'dbm', icon: FileDown },
+  { format: 'sql', icon: FileCode2 },
+];
 
 const ExportWindow: React.FC<WindowProps<'export'>> = ({ editorWindow, initialRect }) => {
   const { token } = useAuth();
@@ -34,6 +42,7 @@ const ExportWindow: React.FC<WindowProps<'export'>> = ({ editorWindow, initialRe
   const [error, setError] = useState<string | null>(null);
   const [ddl, setDdl] = useState<DdlResult | null>(null);
   const [target, setTarget] = useState<DatabaseTarget | null>(null);
+  const [exporting, setExporting] = useState<ModelExportFormat | null>(null);
   const [applyResult, setApplyResult] = useState<ApplyResult | null>(null);
   const windowId = editorWindow.id;
 
@@ -61,6 +70,27 @@ const ExportWindow: React.FC<WindowProps<'export'>> = ({ editorWindow, initialRe
   }, [sql]);
 
   if (!model) return null;
+
+  const formatLabels: Record<ModelExportFormat, string> = {
+    sql: databaseTexts.exportSql,
+    dbm: databaseTexts.exportDbm,
+    lynx: databaseTexts.exportLynx,
+  };
+
+  const exportFile = async (format: ModelExportFormat) => {
+    if (!token) return;
+    setExporting(format);
+    try {
+      const path = await LynxModelerServices.exportModelFile(token, model, format);
+      if (path) toast.success(formatMessage(databaseTexts.fileExported, { path }));
+    } catch (exportError) {
+      toast.error(
+        formatMessage(databaseTexts.exportFileFailed, { error: errorMessage(exportError) })
+      );
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const errorCount = ddl?.issues.filter((issue) => issue.severity === 'error').length ?? 0;
 
@@ -92,7 +122,32 @@ const ExportWindow: React.FC<WindowProps<'export'>> = ({ editorWindow, initialRe
         </>
       }
     >
+      <div className="px-3 py-2 space-y-1.5 border-b border-gray-200 dark:border-white/5">
+        <p className={sectionTitle}>{databaseTexts.saveAsFile}</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {fileFormats.map(({ format, icon: FormatIcon }) => {
+            const unsupported = format === 'dbm' && model.dialect !== 'postgres';
+            return (
+              <button
+                key={format}
+                className={secondaryButton}
+                disabled={exporting !== null || unsupported}
+                title={unsupported ? databaseTexts.dbmPostgresOnly : undefined}
+                onClick={() => exportFile(format)}
+              >
+                {exporting === format ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <FormatIcon className="w-3.5 h-3.5" />
+                )}
+                {formatLabels[format]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <div className="px-3 py-2 space-y-2 border-b border-gray-200 dark:border-white/5 bg-gray-50/60 dark:bg-white/[0.02]">
+        <p className={sectionTitle}>{databaseTexts.runOnDatabase}</p>
         <DatabaseTargetPicker dialects={[model.dialect]} value={target} onChange={setTarget} />
         <p className="flex items-start gap-1.5 text-[11px] text-gray-500 dark:text-zinc-400">
           <TriangleAlert className="w-3.5 h-3.5 shrink-0 text-amber-500" />

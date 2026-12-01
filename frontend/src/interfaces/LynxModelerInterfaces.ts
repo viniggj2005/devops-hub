@@ -1,8 +1,15 @@
-import type { DiagramPoint, DiagramLineStyle, DiagramEdgeAnchors } from './DiagramInterfaces';
+import type {
+  DiagramNote,
+  DiagramPoint,
+  DiagramLineStyle,
+  DiagramEdgeAnchors,
+} from './DiagramInterfaces';
 
 export type LynxView = 'home' | 'workspace';
 
-export type LynxDialect = 'oracle' | 'postgres';
+export type LynxDialect = 'mysql' | 'oracle' | 'postgres';
+
+export type ModelExportFormat = 'sql' | 'dbm' | 'lynx';
 
 export type IssueSeverity = 'error' | 'warning';
 
@@ -10,11 +17,20 @@ export type DataTypeLength = 'none' | 'optional' | 'required';
 
 export type UserTypeKind = 'enum' | 'domain' | 'composite';
 
+export type RuleEvent = 'INSERT' | 'UPDATE' | 'DELETE';
+
+export type TriggerForEach = 'ROW' | 'STATEMENT';
+
+export type TriggerTiming = 'AFTER' | 'BEFORE' | 'INSTEAD OF';
+
+export type TriggerEvent = 'INSERT' | 'UPDATE' | 'DELETE' | 'TRUNCATE';
+
 export type RelationKind = 'oneToOne' | 'oneToMany' | 'manyToMany';
 
 export type DiffAction = 'added' | 'removed' | 'changed' | 'renamed';
 
 export type DiffObject =
+  | 'rule'
   | 'type'
   | 'index'
   | 'check'
@@ -22,6 +38,7 @@ export type DiffObject =
   | 'column'
   | 'schema'
   | 'unique'
+  | 'trigger'
   | 'sequence'
   | 'primaryKey'
   | 'foreignKey';
@@ -64,6 +81,7 @@ export interface ModelCheckConstraint {
 
 export interface ModelForeignKey {
   name: string;
+  label?: DiagramPoint | null;
   columns: string[];
   onDelete?: string;
   onUpdate?: string;
@@ -78,13 +96,37 @@ export interface ModelIndex {
   columns: string[];
 }
 
+export interface ModelTrigger {
+  name: string;
+  body?: string;
+  events: TriggerEvent[];
+  timing: TriggerTiming;
+  forEach: TriggerForEach;
+  columns: string[];
+  comment?: string;
+  function?: string;
+  arguments: string[];
+  condition?: string;
+}
+
+export interface ModelRule {
+  name: string;
+  event: RuleEvent;
+  instead: boolean;
+  comment?: string;
+  commands: string[];
+  condition?: string;
+}
+
 export interface ModelTable {
   id: string;
   name: string;
   schema: string;
   comment?: string;
+  rules: ModelRule[];
   columns: ModelColumn[];
   indexes: ModelIndex[];
+  triggers: ModelTrigger[];
   checks: ModelCheckConstraint[];
   uniques: ModelUniqueConstraint[];
   foreignKeys: ModelForeignKey[];
@@ -149,6 +191,7 @@ export interface LynxModel {
   layout: ModelLayout;
   types: UserType[];
   dialect: LynxDialect;
+  notes: DiagramNote[];
   schemas: string[];
   tables: ModelTable[];
   sequences: ModelSequence[];
@@ -184,7 +227,13 @@ export interface DdlResult {
   issues: ModelIssue[];
 }
 
-export type TableWindowTab = 'columns' | 'relations' | 'constraints' | 'indexes';
+export type TableWindowTab =
+  | 'rules'
+  | 'columns'
+  | 'indexes'
+  | 'triggers'
+  | 'relations'
+  | 'constraints';
 
 export interface DraftSeed {
   key: string;

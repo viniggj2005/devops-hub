@@ -59,7 +59,7 @@ export const tableKey = (schema: string, name: string) => `${schema}.${name}`;
 
 let measureContext: CanvasRenderingContext2D | null = null;
 
-const measureText = (text: string, font: string) => {
+export const measureText = (text: string, font: string) => {
   measureContext ??= document.createElement('canvas').getContext('2d');
   if (!measureContext) return text.length * 7.2;
   measureContext.font = font;
@@ -231,6 +231,20 @@ const isAnchor = (value: unknown): value is DiagramEdgeAnchor => {
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
+export function sanitizeAnchors(raw: unknown): Record<string, DiagramEdgeAnchors> {
+  return Object.fromEntries(
+    Object.entries(asRecord(raw))
+      .map(([key, value]) => {
+        const record = asRecord(value);
+        const edgeAnchors: DiagramEdgeAnchors = {};
+        if (isAnchor(record.source)) edgeAnchors.source = record.source;
+        if (isAnchor(record.target)) edgeAnchors.target = record.target;
+        return [key, edgeAnchors] as const;
+      })
+      .filter(([, edgeAnchors]) => edgeAnchors.source || edgeAnchors.target)
+  );
+}
+
 export function parseSavedLayout(raw: string): SavedDiagramLayout | null {
   if (!raw) return null;
   try {
@@ -243,17 +257,7 @@ export function parseSavedLayout(raw: string): SavedDiagramLayout | null {
         .filter(([, points]) => Array.isArray(points) && points.length > 0 && points.every(isPoint))
     ) as Record<string, Point[]>;
     const lineStyle = lineStyles.includes(parsed.lineStyle as DiagramLineStyle) ? (parsed.lineStyle as DiagramLineStyle) : 'curved';
-    const anchors = Object.fromEntries(
-      Object.entries(asRecord(parsed.anchors))
-        .map(([key, value]) => {
-          const record = asRecord(value);
-          const edgeAnchors: DiagramEdgeAnchors = {};
-          if (isAnchor(record.source)) edgeAnchors.source = record.source;
-          if (isAnchor(record.target)) edgeAnchors.target = record.target;
-          return [key, edgeAnchors] as const;
-        })
-        .filter(([, edgeAnchors]) => edgeAnchors.source || edgeAnchors.target)
-    );
+    const anchors = sanitizeAnchors(parsed.anchors);
     return { keysOnly: parsed.keysOnly === true, lineStyle, edges, positions, anchors };
   } catch {
     return null;
@@ -270,12 +274,18 @@ export function roundAnchors(
   anchors: Record<string, DiagramEdgeAnchors>,
   keepKeys: Set<string>
 ): Record<string, DiagramEdgeAnchors> {
-  const roundAnchor = (anchor?: DiagramEdgeAnchor) =>
-    anchor && { side: anchor.side, offset: anchor.offset === null ? null : Math.round(anchor.offset * 1000) / 1000 };
+  const roundAnchor = (anchor: DiagramEdgeAnchor): DiagramEdgeAnchor => ({
+    side: anchor.side,
+    offset: anchor.offset === null ? null : Math.round(anchor.offset * 1000) / 1000,
+  });
+  const roundEdgeAnchors = ({ source, target }: DiagramEdgeAnchors): DiagramEdgeAnchors => ({
+    ...(source && { source: roundAnchor(source) }),
+    ...(target && { target: roundAnchor(target) }),
+  });
   return Object.fromEntries(
     Object.entries(anchors)
       .filter(([key, edgeAnchors]) => keepKeys.has(key) && (edgeAnchors.source || edgeAnchors.target))
-      .map(([key, edgeAnchors]) => [key, { source: roundAnchor(edgeAnchors.source), target: roundAnchor(edgeAnchors.target) }])
+      .map(([key, edgeAnchors]) => [key, roundEdgeAnchors(edgeAnchors)])
   );
 }
 

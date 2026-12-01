@@ -14,6 +14,7 @@ import {
 import type { LynxDialect, ModelIndex } from '../../../../interfaces/LynxModelerInterfaces';
 
 const indexMethods: Record<LynxDialect, string[]> = {
+  mysql: ['', 'BTREE', 'HASH', 'FULLTEXT', 'SPATIAL'],
   oracle: ['', 'BITMAP'],
   postgres: ['', 'btree', 'hash', 'gin', 'gist', 'brin'],
 };

@@ -11,11 +11,16 @@ import DiagramCanvas from '../../../shared/diagram/components/DiagramCanvas';
 import type { DiagramNode } from '../../../shared/diagram/functions/DiagramLayout';
 import type { ContextMenuItem } from '../../../shared/components/menus/AccentContextMenu';
 import type { LynxModel, ModelTable } from '../../../../interfaces/LynxModelerInterfaces';
-import type { DiagramPoint, DiagramRelation } from '../../../../interfaces/DiagramInterfaces';
+import type {
+  DiagramNote,
+  DiagramPoint,
+  DiagramRelation,
+} from '../../../../interfaces/DiagramInterfaces';
 import {
   tableKeyOf,
   canvasPositions,
   tablesToDiagram,
+  setRelationLabel,
   canvasLayoutToModel,
   modelToCanvasLayout,
 } from '../../functions/ModelDiagram';
@@ -106,6 +111,23 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
     []
   );
 
+  const handleNotesChange = useCallback(
+    (notes: DiagramNote[]) =>
+      useLynxModelerStore.getState().applyChange((current) => ({ ...current, notes })),
+    []
+  );
+
+  const handleRelationLabelChange = useCallback(
+    (relation: DiagramRelation, label: DiagramPoint | null) => {
+      const table = tableByKey.get(tableKey(relation.sourceSchema, relation.sourceTable));
+      if (!table) return;
+      useLynxModelerStore
+        .getState()
+        .applyChange((current) => setRelationLabel(current, table.id, relation.name, label));
+    },
+    [tableByKey]
+  );
+
   const handleSelect = useCallback(
     (key: string | null) => onSelectTable(key ? (tableByKey.get(key)?.id ?? null) : null),
     [onSelectTable, tableByKey]
@@ -192,6 +214,9 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
       tableMenuItems={nodeMenuItems}
       onCanvasDoubleClick={handleCreate}
       onLayoutChange={handleLayoutChange}
+      notes={model.notes}
+      onNotesChange={handleNotesChange}
+      onRelationLabelChange={handleRelationLabelChange}
     />
   );
 };

@@ -3,12 +3,21 @@ package lynxmodelerDtos
 const (
 	ModelFormat           = "lynxmodeler"
 	ModelFormatVersion    = 1
+	DialectMysql          = "mysql"
 	DialectOracle         = "oracle"
 	DialectPostgres       = "postgres"
 	DefaultPostgresSchema = "public"
 	TypeKindEnum          = "enum"
 	TypeKindDomain        = "domain"
 	TypeKindComposite     = "composite"
+	NoteColorDefault      = "yellow"
+	NoteMinWidth          = 120
+	NoteMinHeight         = 60
+	TriggerForEachRow     = "ROW"
+	TriggerTimingAfter    = "AFTER"
+	TriggerTimingBefore   = "BEFORE"
+	TriggerTimingInstead  = "INSTEAD OF"
+	TriggerForEachStmt    = "STATEMENT"
 )
 
 type PointDto struct {
@@ -63,12 +72,13 @@ type CheckConstraintDto struct {
 }
 
 type ForeignKeyDto struct {
-	Name              string   `json:"name"`
-	Columns           []string `json:"columns"`
-	OnDelete          string   `json:"onDelete,omitempty"`
-	OnUpdate          string   `json:"onUpdate,omitempty"`
-	ReferencedTableID string   `json:"referencedTableId"`
-	ReferencedColumns []string `json:"referencedColumns"`
+	Name              string    `json:"name"`
+	Label             *PointDto `json:"label,omitempty"`
+	Columns           []string  `json:"columns"`
+	OnDelete          string    `json:"onDelete,omitempty"`
+	OnUpdate          string    `json:"onUpdate,omitempty"`
+	ReferencedTableID string    `json:"referencedTableId"`
+	ReferencedColumns []string  `json:"referencedColumns"`
 }
 
 type IndexDto struct {
@@ -76,6 +86,28 @@ type IndexDto struct {
 	Method  string   `json:"method,omitempty"`
 	Unique  bool     `json:"unique"`
 	Columns []string `json:"columns"`
+}
+
+type TriggerDto struct {
+	Name      string   `json:"name"`
+	Body      string   `json:"body,omitempty"`
+	Events    []string `json:"events"`
+	Timing    string   `json:"timing"`
+	ForEach   string   `json:"forEach"`
+	Columns   []string `json:"columns"`
+	Comment   string   `json:"comment,omitempty"`
+	Function  string   `json:"function,omitempty"`
+	Arguments []string `json:"arguments"`
+	Condition string   `json:"condition,omitempty"`
+}
+
+type RuleDto struct {
+	Name      string   `json:"name"`
+	Event     string   `json:"event"`
+	Instead   bool     `json:"instead"`
+	Comment   string   `json:"comment,omitempty"`
+	Commands  []string `json:"commands"`
+	Condition string   `json:"condition,omitempty"`
 }
 
 type TableDto struct {
@@ -86,7 +118,9 @@ type TableDto struct {
 	Columns     []ColumnDto           `json:"columns"`
 	Indexes     []IndexDto            `json:"indexes"`
 	Checks      []CheckConstraintDto  `json:"checks"`
+	Rules       []RuleDto             `json:"rules"`
 	Uniques     []UniqueConstraintDto `json:"uniques"`
+	Triggers    []TriggerDto          `json:"triggers"`
 	PrimaryKey  *PrimaryKeyDto        `json:"primaryKey,omitempty"`
 	ForeignKeys []ForeignKeyDto       `json:"foreignKeys"`
 }
@@ -127,6 +161,16 @@ type UserTypeDto struct {
 	DefaultValue string             `json:"defaultValue,omitempty"`
 }
 
+type NoteDto struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	ID     string  `json:"id"`
+	Text   string  `json:"text"`
+	Color  string  `json:"color"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
+}
+
 type PreservedObjectDto struct {
 	Kind       string `json:"kind"`
 	Name       string `json:"name"`
@@ -141,6 +185,7 @@ type ModelDto struct {
 	Dialect   string               `json:"dialect"`
 	Types     []UserTypeDto        `json:"types"`
 	Tables    []TableDto           `json:"tables"`
+	Notes     []NoteDto            `json:"notes"`
 	Layout    DiagramLayoutDto     `json:"layout"`
 	Schemas   []string             `json:"schemas"`
 	Sequences []SequenceDto        `json:"sequences"`

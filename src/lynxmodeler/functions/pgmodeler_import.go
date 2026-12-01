@@ -91,10 +91,12 @@ type dbmCustomIndexes struct {
 
 type dbmTable struct {
 	Name          string             `xml:"name,attr"`
+	Rules         []dbmRule          `xml:"rule"`
 	Schema        dbmNamedReference  `xml:"schema"`
 	Comment       string             `xml:"comment"`
 	Columns       []dbmColumn        `xml:"column"`
 	Indexes       []dbmIndex         `xml:"index"`
+	Triggers      []dbmTrigger       `xml:"trigger"`
 	Position      *dbmPosition       `xml:"position"`
 	Constraints   []dbmConstraint    `xml:"constraint"`
 	CustomIndexes []dbmCustomIndexes `xml:"customidxs"`
@@ -149,6 +151,7 @@ type dbmRelationship struct {
 	Name          string      `xml:"name,attr"`
 	Type          string      `xml:"type,attr"`
 	Line          *dbmLine    `xml:"line"`
+	Labels        []dbmLabel  `xml:"label"`
 	Columns       []dbmColumn `xml:"column"`
 	ReferenceFk   string      `xml:"reference-fk,attr"`
 	SrcTable      string      `xml:"src-table,attr"`
@@ -176,6 +179,7 @@ type dbmGenericObject struct {
 type pgModelerImport struct {
 	model         lynxmodelerDtos.ModelDto
 	issues        []lynxmodelerDtos.IssueDto
+	labels        map[string]lynxmodelerDtos.PointDto
 	tables        map[string]*lynxmodelerDtos.TableDto
 	defaultSchema string
 	preserved     map[string]int
@@ -292,6 +296,7 @@ func moveColumn(table *lynxmodelerDtos.TableDto, columnName string, position int
 }
 
 func (importer *pgModelerImport) recordLine(relationship dbmRelationship, owner *lynxmodelerDtos.TableDto, foreignKeyName string) {
+	importer.recordLabel(relationship, owner, foreignKeyName)
 	if relationship.Line == nil || len(relationship.Line.Positions) == 0 || owner == nil || foreignKeyName == "" {
 		return
 	}
@@ -741,6 +746,7 @@ func (importer *pgModelerImport) preserve(object dbmGenericObject) {
 
 func ImportPgModeler(content []byte, modelName string) (lynxmodelerDtos.ModelDto, []lynxmodelerDtos.IssueDto, error) {
 	importer := &pgModelerImport{
+		labels:        map[string]lynxmodelerDtos.PointDto{},
 		issues:        []lynxmodelerDtos.IssueDto{},
 		preserved:     map[string]int{},
 		defaultSchema: lynxmodelerDtos.DefaultPostgresSchema,
@@ -751,10 +757,12 @@ func ImportPgModeler(content []byte, modelName string) (lynxmodelerDtos.ModelDto
 	decoder := xml.NewDecoder(bytes.NewReader(content))
 	decoder.Strict = false
 	var (
+		rules         []dbmRule
+		tables        []dbmTable
+		indexes       []dbmIndex
+		triggers      []dbmTrigger
 		foundRoot     bool
 		constraints   []dbmConstraint
-		indexes       []dbmIndex
-		tables        []dbmTable
 		relationships []dbmRelationship
 	)
 	rawElement := func(startOffset int64) string {
@@ -805,6 +813,22 @@ func ImportPgModeler(content []byte, modelName string) (lynxmodelerDtos.ModelDto
 			var index dbmIndex
 			decodeErr = decoder.DecodeElement(&index, &start)
 			indexes = append(indexes, index)
+		case "trigger":
+			var trigger dbmTrigger
+			decodeErr = decoder.DecodeElement(&trigger, &start)
+			if trigger.supported() {
+				triggers = append(triggers, trigger)
+			} else {
+				importer.preserve(dbmGenericObject{XMLName: start.Name, Name: trigger.Name, Raw: rawElement(startOffset)})
+			}
+		case "textbox":
+			var textbox dbmTextbox
+			decodeErr = decoder.DecodeElement(&textbox, &start)
+			importer.addNote(textbox)
+		case "rule":
+			var rule dbmRule
+			decodeErr = decoder.DecodeElement(&rule, &start)
+			rules = append(rules, rule)
 		case "sequence":
 			var sequence dbmSequence
 			decodeErr = decoder.DecodeElement(&sequence, &start)
@@ -856,6 +880,12 @@ func ImportPgModeler(content []byte, modelName string) (lynxmodelerDtos.ModelDto
 		for _, index := range table.Indexes {
 			importer.addIndex(index, ownerTable)
 		}
+		for _, trigger := range table.Triggers {
+			importer.addTrigger(trigger, ownerTable)
+		}
+		for _, rule := range table.Rules {
+			importer.addRule(rule, ownerTable)
+		}
 	}
 	for _, constraint := range constraints {
 		if constraint.Type != "fk-constr" {
@@ -872,6 +902,13 @@ func ImportPgModeler(content []byte, modelName string) (lynxmodelerDtos.ModelDto
 	for _, index := range indexes {
 		importer.addIndex(index, "")
 	}
+	for _, trigger := range triggers {
+		importer.addTrigger(trigger, "")
+	}
+	for _, rule := range rules {
+		importer.addRule(rule, "")
+	}
+	importer.applyLabels()
 
 	kinds := make([]string, 0, len(importer.preserved))
 	for kind := range importer.preserved {

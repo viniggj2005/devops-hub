@@ -1,6 +1,7 @@
 export const lynxmodeler = {
   dialects: {
     oracle: 'Oracle',
+    mysql: 'MySQL / MariaDB',
     postgres: 'PostgreSQL',
   },
   navbar: {
@@ -33,6 +34,7 @@ export const lynxmodeler = {
     noFolder: 'Elegir al guardar',
     postgresHint: 'Schemas, tipos nativos como jsonb y uuid, índices GIN/GiST.',
     oracleHint: 'Tipos NUMBER/VARCHAR2, columnas identity e índices bitmap.',
+    mysqlHint: 'Enums directamente en la columna, AUTO_INCREMENT e índices FULLTEXT.',
   },
   workspace: {
     save: 'Guardar',
@@ -41,7 +43,7 @@ export const lynxmodeler = {
     saveAs: 'Guardar como…',
     close: 'Cerrar modelo',
     addTable: 'Nueva tabla',
-    convert: 'Convertir a {dialect}',
+    convertDialect: 'Convertir dialecto',
     ddl: 'DDL',
     diff: 'Diff',
     types: 'Tipos',
@@ -64,7 +66,8 @@ export const lynxmodeler = {
     import: 'Importar',
     export: 'Exportar',
     importHint: 'Crear un modelo nuevo a partir de una base de datos (ingeniería inversa)',
-    exportHint: 'Ejecutar el DDL completo del modelo en una base de datos de TalpaDB',
+    exportHint:
+      'Guardar como .lynx, .dbm o .sql, o ejecutar el DDL en una base de datos de TalpaDB',
     linkHints: {
       oneToOne:
         'Haz clic en la tabla que recibirá la clave foránea hacia {table} (1:1) · Esc o clic en el fondo cancela',
@@ -105,7 +108,7 @@ export const lynxmodeler = {
     deleteRelation: 'Eliminar relación',
     relationship: 'Relación',
     relationDialog: 'Abrir ventana de relación…',
-    exportToDatabase: 'Exportar a la base de datos…',
+    exportToDatabase: 'Exportar…',
   },
   editor: {
     name: 'Nombre',
@@ -136,6 +139,8 @@ export const lynxmodeler = {
       indexes: 'Índices',
       relations: 'Relaciones',
       constraints: 'Restricciones',
+      triggers: 'Triggers',
+      rules: 'Rules',
     },
     flags: {
       PK: 'Clave primaria',
@@ -152,6 +157,42 @@ export const lynxmodeler = {
     noColumns: 'Ninguna columna.',
     noItems: 'Ningún elemento.',
     columnsHint: 'Columnas separadas por coma; los índices también aceptan expresiones.',
+    trigger: {
+      add: 'Agregar trigger',
+      timing: 'Momento',
+      events: 'Eventos',
+      body: 'Cuerpo PL/SQL',
+      function: 'Función',
+      arguments: 'Argumentos',
+      condition: 'Condición (WHEN)',
+      updateColumns: 'Columnas de UPDATE OF (vacío = cualquier columna)',
+      functionPlaceholder: 'esquema.funcion',
+      argumentsPlaceholder: 'Separados por coma',
+      conditionPlaceholder: 'NEW.status IS DISTINCT FROM OLD.status',
+      postgresHint:
+        'La función debe existir en la base de datos y devolver trigger; el modelo no la crea.',
+      oracleHint: 'El cuerpo es el bloque PL/SQL que ejecuta el trigger (BEGIN … END;).',
+      mysqlHint:
+        'Un evento por trigger, siempre FOR EACH ROW. Usa NEW y OLD en el cuerpo (BEGIN … END).',
+      forEach: { ROW: 'Fila', STATEMENT: 'Comando' },
+      forEachHints: {
+        ROW: 'FOR EACH ROW: se ejecuta una vez por fila afectada',
+        STATEMENT: 'FOR EACH STATEMENT: se ejecuta una vez por comando',
+      },
+    },
+    rule: {
+      add: 'Agregar rule',
+      event: 'Evento',
+      also: 'ALSO',
+      instead: 'INSTEAD',
+      commands: 'Comandos',
+      condition: 'Condición (WHERE)',
+      conditionPlaceholder: 'NEW.total > 0',
+      commandsPlaceholder: 'Un comando por línea, separados por ;. Vacío = DO NOTHING',
+      alsoHint: 'DO ALSO: ejecuta los comandos además de la operación original',
+      insteadHint: 'DO INSTEAD: ejecuta los comandos en lugar de la operación original',
+      hint: 'Las rules reescriben INSERT, UPDATE o DELETE en la tabla (solo PostgreSQL).',
+    },
     actions: {
       none: 'Predeterminado',
       CASCADE: 'CASCADE',
@@ -225,6 +266,7 @@ export const lynxmodeler = {
     deleteTitle: 'Eliminar tipo',
     deleteMessage: '¿Eliminar el tipo {name}? {count} columna(s) todavía lo usan.',
     oracleHint: 'Oracle solo admite tipos de objeto (compuestos).',
+    mysqlHint: 'En MySQL/MariaDB solo existen enums, escritos en la columna como ENUM(...).',
   },
   schemas: {
     title: 'Schemas',
@@ -269,6 +311,8 @@ export const lynxmodeler = {
       sequence: 'Secuencia',
       primaryKey: 'Clave primaria',
       foreignKey: 'Clave foránea',
+      trigger: 'Trigger',
+      rule: 'Rule',
     },
     properties: {
       enum: 'enum',
@@ -336,7 +380,7 @@ export const lynxmodeler = {
       duplicateTable: 'La tabla {table} está duplicada',
       tableWithoutColumns: 'La tabla {table} no tiene columnas',
       tableWithoutPrimaryKey: 'La tabla {table} no tiene clave primaria',
-      arrayConverted: 'El array {type} se convirtió en CLOB',
+      arrayConverted: 'El array {type} se convirtió en {to}',
       typeConvertedWithLoss: '{from} se convirtió en {to}; revisa si sirve',
       typeNotConverted: 'El tipo {type} no tiene equivalente conocido y se mantuvo',
       defaultNotConverted: 'El default {value} se mantuvo tal cual; revísalo',
@@ -375,6 +419,43 @@ export const lynxmodeler = {
       foreignKeyOutsideScope:
         'La clave foránea {constraint} apunta a {table}, que está fuera de los esquemas leídos, y fue ignorada',
       indexSkipped: 'El índice {index} usa expresiones y fue ignorado',
+      generatedColumn: 'La columna {column} es generada (GENERATED) y se leyó como columna común',
+      checksSkipped: 'No fue posible leer los checks de la base de datos: {error}',
+      arraysUnsupported: 'La columna {column} es un array, que MySQL/MariaDB no admite',
+      autoIncrementNotKey:
+        'La columna AUTO_INCREMENT {column} debe ser la primera columna de una clave o índice',
+      multipleAutoIncrement: 'La tabla {table} tiene más de una columna AUTO_INCREMENT',
+      triggerSingleEvent:
+        'El trigger {name} tiene más de un evento; en MySQL/MariaDB es un evento por trigger',
+      triggerStatementUnsupported:
+        'El trigger {name} usa FOR EACH STATEMENT, que MySQL/MariaDB no admite',
+      triggerConditionUnsupported:
+        'El trigger {name} tiene condición WHEN; en MySQL/MariaDB usa un IF dentro del cuerpo',
+      triggerColumnsUnsupported:
+        'El trigger {name} indica columnas (UPDATE OF), que MySQL/MariaDB no admite',
+      sequencesUnsupported: 'El modelo tiene secuencias, que no existen en este dialecto',
+      schemasMerged: 'Los esquemas {schemas} se unificaron en la base de datos de la conexión',
+      sequenceRemoved: 'La secuencia {name} no existe en el dialecto de destino y fue eliminada',
+      constraintRenamed:
+        'La restricción {from} se renombró a {to} porque el nombre se repetía en la base de datos',
+      triggerNameRequired: 'Hay un trigger sin nombre',
+      triggerEventsRequired: 'El trigger {name} no tiene eventos',
+      triggerFunctionRequired: 'El trigger {name} no tiene función',
+      triggerBodyRequired: 'El trigger {name} no tiene cuerpo PL/SQL',
+      triggerInsteadOfTable: 'El trigger {name} usa INSTEAD OF, que solo vale para vistas',
+      triggerTruncateUnsupported: 'El trigger {name} usa TRUNCATE, que este dialecto no admite',
+      triggerTruncatePerRow: 'El trigger {name} usa TRUNCATE, que exige FOR EACH STATEMENT',
+      triggerConditionPerStatement:
+        'El trigger {name} tiene condición WHEN, que exige FOR EACH ROW',
+      triggerColumnsWithoutUpdate:
+        'El trigger {name} indica columnas, pero no tiene el evento UPDATE',
+      triggerColumnMissing: 'El trigger {name} usa la columna {column}, que no existe',
+      triggerRemoved: 'El trigger {name} no existe en el dialecto de destino y fue eliminado',
+      triggerNotSupported: 'El trigger {name} usa recursos aún no soportados y fue ignorado',
+      ruleNameRequired: 'Hay una rule sin nombre',
+      ruleEventRequired: 'La rule {name} no tiene evento',
+      rulesUnsupported: 'Las rules solo existen en PostgreSQL',
+      ruleRemoved: 'La rule {name} no existe en el dialecto de destino y fue eliminada',
     },
   },
   draft: {
@@ -430,10 +511,18 @@ export const lynxmodeler = {
       'Falló después de {executed} de {total} comando(s); los anteriores ya se aplicaron',
     resultOk: '{executed} comando(s) ejecutado(s) correctamente',
     dismiss: 'Cerrar',
-    exportTitle: 'Exportar a la base de datos',
+    exportTitle: 'Exportar modelo',
     export: 'Exportar',
     exportHint:
       'Ejecuta el DDL completo (CREATE). Para una base de datos que ya tiene las tablas, usa el Diff con la opción Base de datos.',
+    dbmPostgresOnly: 'El formato de pgModeler solo admite PostgreSQL',
+    exportFileFailed: 'Error al exportar: {error}',
+    runOnDatabase: 'Ejecutar en la base de datos',
+    fileExported: 'Archivo guardado en {path}',
+    exportLynx: 'LynxModeler (.lynx)',
+    saveAsFile: 'Guardar como archivo',
+    exportDbm: 'pgModeler (.dbm)',
+    exportSql: 'Script SQL (.sql)',
     openDiff: 'Abrir diff',
     close: 'Cerrar',
     importTitle: 'Importar de la base de datos',
@@ -463,6 +552,7 @@ export const lynxmodeler = {
   },
   convert: {
     title: 'Convertir dialecto',
+    target: 'Convertir a',
     apply: 'Convertir',
     description: 'El modelo se convertirá de {from} a {to}. Puedes deshacerlo luego con Ctrl+Z.',
     noIssues: 'No se prevé ninguna pérdida en la conversión.',

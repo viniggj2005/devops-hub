@@ -17,9 +17,11 @@ const (
 
 const (
 	objectType       = "type"
+	objectRule       = "rule"
 	objectIndex      = "index"
 	objectCheck      = "check"
 	objectTable      = "table"
+	objectTrigger    = "trigger"
 	objectColumn     = "column"
 	objectSchema     = "schema"
 	objectUnique     = "unique"
@@ -132,7 +134,7 @@ func columnRenames(base *lynxmodelerDtos.TableDto, current *lynxmodelerDtos.Tabl
 
 func newMigrationWriter(dialect *Dialect, base lynxmodelerDtos.ModelDto, current lynxmodelerDtos.ModelDto) *migrationWriter {
 	writer := &migrationWriter{
-		ddlWriter:   &ddlWriter{dialect: dialect},
+		ddlWriter:   &ddlWriter{dialect: dialect, types: current.Types},
 		base:        base,
 		issues:      []lynxmodelerDtos.IssueDto{},
 		current:     current,
@@ -337,6 +339,9 @@ func (writer *migrationWriter) attributeClause(name string, attributeType string
 }
 
 func (writer *migrationWriter) diffTypes() {
+	if writer.dialect == mysqlDialect {
+		return
+	}
 	baseTypes := typesByID(writer.base.Types)
 	for _, current := range orderedTypes(writer.current.Types) {
 		base, existed := baseTypes[current.ID]
@@ -395,6 +400,9 @@ func (writer *migrationWriter) diffTypes() {
 }
 
 func (writer *migrationWriter) dropRemovedTypes() {
+	if writer.dialect == mysqlDialect {
+		return
+	}
 	currentTypes := typesByID(writer.current.Types)
 	for _, base := range writer.base.Types {
 		if _, survives := currentTypes[base.ID]; !survives && writer.dialect.SupportsTypeKind(base.Kind) {
@@ -409,6 +417,9 @@ func (writer *migrationWriter) sequenceName(sequence lynxmodelerDtos.SequenceDto
 }
 
 func (writer *migrationWriter) diffSequences() {
+	if writer.dialect == mysqlDialect {
+		return
+	}
 	baseSequences := make(map[string]lynxmodelerDtos.SequenceDto, len(writer.base.Sequences))
 	for _, sequence := range writer.base.Sequences {
 		baseSequences[sequence.ID] = sequence
@@ -456,6 +467,9 @@ func (writer *migrationWriter) diffSequences() {
 }
 
 func (writer *migrationWriter) dropRemovedSequences() {
+	if writer.dialect == mysqlDialect {
+		return
+	}
 	currentSequences := map[string]bool{}
 	for _, sequence := range writer.current.Sequences {
 		currentSequences[sequence.ID] = true
@@ -523,10 +537,18 @@ func (writer *migrationWriter) dropConstraint(table *lynxmodelerDtos.TableDto, n
 	writer.add(writer.alterTable(table) + " DROP CONSTRAINT " + writer.dialect.QuoteIdentifier(name))
 }
 
+func (writer *migrationWriter) dropForeignKey(table *lynxmodelerDtos.TableDto, name string) {
+	if writer.dialect == mysqlDialect && name != "" {
+		writer.add(writer.alterTable(table) + " DROP FOREIGN KEY " + writer.dialect.QuoteIdentifier(name))
+		return
+	}
+	writer.dropConstraint(table, name)
+}
+
 func (writer *migrationWriter) dropForeignKeys() {
 	for _, table := range writer.removedTables {
 		for _, foreignKey := range table.ForeignKeys {
-			writer.dropConstraint(table, foreignKey.Name)
+			writer.dropForeignKey(table, foreignKey.Name)
 		}
 	}
 	for _, pair := range writer.pairs {
@@ -535,15 +557,19 @@ func (writer *migrationWriter) dropForeignKeys() {
 			current, survives := currentForeignKeys[strings.ToLower(base.Name)]
 			if !survives {
 				writer.record(diffRemoved, objectForeignKey, tableDisplayName(pair.current)+"."+base.Name, "", "", "")
-				writer.dropConstraint(pair.base, base.Name)
+				writer.dropForeignKey(pair.base, base.Name)
 			} else if writer.foreignKeyChanged(pair, base, current) {
-				writer.dropConstraint(pair.base, base.Name)
+				writer.dropForeignKey(pair.base, base.Name)
 			}
 		}
 	}
 }
 
 func (writer *migrationWriter) dropIndex(table *lynxmodelerDtos.TableDto, name string) {
+	if writer.dialect == mysqlDialect {
+		writer.add("DROP INDEX " + writer.dialect.QuoteIdentifier(name) + " ON " + writer.dialect.QualifiedName(table.Schema, table.Name))
+		return
+	}
 	if writer.dialect == postgresDialect {
 		writer.add("DROP INDEX " + writer.dialect.QualifiedName(table.Schema, name))
 		return
@@ -576,10 +602,18 @@ func primaryKeyChanged(pair tablePair) bool {
 	return !strings.EqualFold(base.Name, current.Name) || !sameNames(translateNames(base.Columns, pair.renames), current.Columns)
 }
 
+func (writer *migrationWriter) dropUnique(table *lynxmodelerDtos.TableDto, name string) {
+	if writer.dialect == mysqlDialect && name != "" {
+		writer.dropIndex(table, name)
+		return
+	}
+	writer.dropConstraint(table, name)
+}
+
 func (writer *migrationWriter) dropTableConstraints() {
 	for _, pair := range writer.pairs {
 		if primaryKeyChanged(pair) && pair.base.PrimaryKey != nil && len(pair.base.PrimaryKey.Columns) > 0 {
-			if writer.dialect == oracleDialect || pair.base.PrimaryKey.Name == "" {
+			if writer.dialect != postgresDialect || pair.base.PrimaryKey.Name == "" {
 				writer.add(writer.alterTable(pair.base) + " DROP PRIMARY KEY")
 			} else {
 				writer.dropConstraint(pair.base, pair.base.PrimaryKey.Name)
@@ -590,9 +624,9 @@ func (writer *migrationWriter) dropTableConstraints() {
 			current, survives := currentUniques[strings.ToLower(base.Name)]
 			if !survives {
 				writer.record(diffRemoved, objectUnique, tableDisplayName(pair.current)+"."+base.Name, "", "", "")
-				writer.dropConstraint(pair.base, base.Name)
+				writer.dropUnique(pair.base, base.Name)
 			} else if !sameNames(translateNames(base.Columns, pair.renames), current.Columns) {
-				writer.dropConstraint(pair.base, base.Name)
+				writer.dropUnique(pair.base, base.Name)
 			}
 		}
 		currentChecks := checksByName(pair.current.Checks)
@@ -663,13 +697,20 @@ func (writer *migrationWriter) diffColumn(table *lynxmodelerDtos.TableDto, base 
 		writer.record(diffRenamed, objectColumn, name, "name", base.Name, current.Name)
 		writer.add(writer.alterTable(table) + " RENAME COLUMN " + writer.dialect.QuoteIdentifier(base.Name) + " TO " + writer.dialect.QuoteIdentifier(current.Name))
 	}
-	baseType, currentType := writer.dialect.FormatType(base), writer.dialect.FormatType(current)
+	if writer.dialect == mysqlDialect {
+		writer.mysqlModifyColumn(table, base, current)
+		return
+	}
+	baseType, currentType := writer.dialect.StorageType(base), writer.dialect.StorageType(current)
 	if !strings.EqualFold(baseType, currentType) {
 		writer.record(diffChanged, objectColumn, name, "type", baseType, currentType)
 		writer.modifyColumn(table, current.Name, "TYPE "+currentType, currentType)
 	}
 	if base.Identity != current.Identity {
 		writer.record(diffChanged, objectColumn, name, "identity", strconv.FormatBool(base.Identity), strconv.FormatBool(current.Identity))
+		if current.Identity && writer.dialect == postgresDialect && isSerialType(base.DataType) {
+			writer.modifyColumn(table, current.Name, "DROP DEFAULT", "")
+		}
 		if current.Identity {
 			writer.modifyColumn(table, current.Name, "ADD GENERATED BY DEFAULT AS IDENTITY", "GENERATED BY DEFAULT AS IDENTITY")
 		} else {
@@ -733,12 +774,16 @@ func (writer *migrationWriter) diffColumns() {
 			} else {
 				writer.add(writer.alterTable(table) + " ADD COLUMN " + writer.columnDefinition(column))
 			}
-			if column.Comment != "" {
+			if column.Comment != "" && writer.dialect != mysqlDialect {
 				writer.columnComment(table, column)
 			}
 		}
 		if pair.base.Comment != table.Comment {
 			writer.record(diffChanged, objectTable, tableDisplayName(table), "comment", pair.base.Comment, table.Comment)
+			if writer.dialect == mysqlDialect {
+				writer.add(writer.alterTable(table) + " COMMENT = " + mysqlLiteral(table.Comment))
+				continue
+			}
 			comment := "NULL"
 			if table.Comment != "" {
 				comment = sqlLiteral(table.Comment)
@@ -865,6 +910,8 @@ func DiffModels(base lynxmodelerDtos.ModelDto, current lynxmodelerDtos.ModelDto)
 	writer.optionalSection("Schemas", writer.diffSchemas)
 	writer.optionalSection("Types", writer.diffTypes)
 	writer.optionalSection("Sequences", writer.diffSequences)
+	writer.optionalSection("Drop rules", writer.dropRules)
+	writer.optionalSection("Drop triggers", writer.dropTriggers)
 	writer.optionalSection("Drop foreign keys", writer.dropForeignKeys)
 	writer.optionalSection("Drop indexes", writer.dropIndexes)
 	writer.optionalSection("Drop constraints", writer.dropTableConstraints)
@@ -875,6 +922,8 @@ func DiffModels(base lynxmodelerDtos.ModelDto, current lynxmodelerDtos.ModelDto)
 	writer.optionalSection("Constraints", writer.addTableConstraints)
 	writer.optionalSection("Foreign keys", writer.addForeignKeys)
 	writer.optionalSection("Indexes", writer.createIndexes)
+	writer.optionalSection("Triggers", writer.createTriggers)
+	writer.optionalSection("Rules", writer.createRules)
 	writer.optionalSection("Drop types", writer.dropRemovedTypes)
 	writer.optionalSection("Drop sequences", writer.dropRemovedSequences)
 	writer.optionalSection("Drop schemas", writer.dropRemovedSchemas)
@@ -886,4 +935,106 @@ func DiffModels(base lynxmodelerDtos.ModelDto, current lynxmodelerDtos.ModelDto)
 		result.Sql = header + "\n" + strings.Join(writer.statements, "\n") + "\n"
 	}
 	return result, nil
+}
+
+func triggersByName(triggers []lynxmodelerDtos.TriggerDto) map[string]lynxmodelerDtos.TriggerDto {
+	indexed := make(map[string]lynxmodelerDtos.TriggerDto, len(triggers))
+	for _, trigger := range triggers {
+		indexed[strings.ToLower(trigger.Name)] = trigger
+	}
+	return indexed
+}
+
+func rulesByName(rules []lynxmodelerDtos.RuleDto) map[string]lynxmodelerDtos.RuleDto {
+	indexed := make(map[string]lynxmodelerDtos.RuleDto, len(rules))
+	for _, rule := range rules {
+		indexed[strings.ToLower(rule.Name)] = rule
+	}
+	return indexed
+}
+
+func (writer *migrationWriter) dropTriggers() {
+	for _, pair := range writer.pairs {
+		currentTriggers := triggersByName(pair.current.Triggers)
+		for _, base := range pair.base.Triggers {
+			current, survives := currentTriggers[strings.ToLower(base.Name)]
+			if !survives {
+				writer.record(diffRemoved, objectTrigger, tableDisplayName(pair.current)+"."+base.Name, "", "", "")
+				writer.dropTrigger(pair.base, base.Name)
+			} else if writer.dialect != oracleDialect && triggerChanged(pair.renames, base, current) {
+				writer.dropTrigger(pair.base, base.Name)
+			}
+		}
+	}
+}
+
+func (writer *migrationWriter) createTriggers() {
+	for _, pair := range writer.pairs {
+		baseTriggers := triggersByName(pair.base.Triggers)
+		for _, trigger := range pair.current.Triggers {
+			base, existed := baseTriggers[strings.ToLower(trigger.Name)]
+			if existed && !triggerChanged(pair.renames, base, trigger) {
+				if base.Comment != trigger.Comment && writer.dialect == postgresDialect {
+					writer.record(diffChanged, objectTrigger, tableDisplayName(pair.current)+"."+trigger.Name, "comment", base.Comment, trigger.Comment)
+					writer.add("COMMENT ON TRIGGER " + writer.dialect.QuoteIdentifier(trigger.Name) + " ON " +
+						writer.dialect.QualifiedName(pair.current.Schema, pair.current.Name) + " IS " + commentLiteral(trigger.Comment))
+				}
+				continue
+			}
+			if trigger.Name == "" || len(trigger.Events) == 0 {
+				continue
+			}
+			writer.recordConstraint(existed, objectTrigger, tableDisplayName(pair.current)+"."+trigger.Name, "definition", strings.Join(base.Events, " OR "), strings.Join(trigger.Events, " OR "))
+			writer.createTrigger(pair.current, trigger)
+		}
+	}
+	for _, table := range writer.addedTables {
+		writer.tableTriggers(table)
+	}
+}
+
+func (writer *migrationWriter) dropRules() {
+	if writer.dialect != postgresDialect {
+		return
+	}
+	for _, pair := range writer.pairs {
+		currentRules := rulesByName(pair.current.Rules)
+		for _, base := range pair.base.Rules {
+			current, survives := currentRules[strings.ToLower(base.Name)]
+			if !survives {
+				writer.record(diffRemoved, objectRule, tableDisplayName(pair.current)+"."+base.Name, "", "", "")
+				writer.dropRule(pair.base, base.Name)
+			} else if ruleChanged(base, current) {
+				writer.dropRule(pair.base, base.Name)
+			}
+		}
+	}
+}
+
+func (writer *migrationWriter) createRules() {
+	if writer.dialect != postgresDialect {
+		return
+	}
+	for _, pair := range writer.pairs {
+		baseRules := rulesByName(pair.base.Rules)
+		for _, rule := range pair.current.Rules {
+			base, existed := baseRules[strings.ToLower(rule.Name)]
+			if existed && !ruleChanged(base, rule) {
+				if base.Comment != rule.Comment {
+					writer.record(diffChanged, objectRule, tableDisplayName(pair.current)+"."+rule.Name, "comment", base.Comment, rule.Comment)
+					writer.add("COMMENT ON RULE " + writer.dialect.QuoteIdentifier(rule.Name) + " ON " +
+						writer.dialect.QualifiedName(pair.current.Schema, pair.current.Name) + " IS " + commentLiteral(rule.Comment))
+				}
+				continue
+			}
+			if rule.Name == "" || !ruleEvents[strings.ToUpper(rule.Event)] {
+				continue
+			}
+			writer.recordConstraint(existed, objectRule, tableDisplayName(pair.current)+"."+rule.Name, "definition", strings.ToUpper(base.Event), strings.ToUpper(rule.Event))
+			writer.createRule(pair.current, rule)
+		}
+	}
+	for _, table := range writer.addedTables {
+		writer.tableRules(table)
+	}
 }

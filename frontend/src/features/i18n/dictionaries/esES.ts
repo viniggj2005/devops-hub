@@ -551,6 +551,7 @@ export const esES: Dictionary = {
       fileTooLarge: 'Archivo demasiado grande ({size} MB); el límite es 32 MB',
       modelFileNotFound: 'Archivo no encontrado: {path}',
       unsupportedDialect: 'Dialecto no soportado: {dialect}',
+      unknownExportFormat: 'Formato de exportación desconocido: {format}',
       invalidModelFile: 'El archivo no es un modelo válido de LynxModeler',
       invalidPgModelerFile: 'El archivo no es un modelo válido de pgModeler (.dbm)',
       newerModelVersion: 'El modelo fue guardado por una versión más nueva de LynxModeler (formato {version})',
@@ -559,7 +560,8 @@ export const esES: Dictionary = {
       emptyScript: 'No hay comandos para ejecutar',
       connectionsUnavailable: 'Las conexiones de TalpaDB no están disponibles',
       connectionDialectMismatch: 'El modelo es {model}, pero la conexión elegida es {connection}',
-      reverseUnsupported: 'La ingeniería inversa solo está disponible para PostgreSQL y Oracle (esta conexión es {engine})',
+      reverseUnsupported: 'La ingeniería inversa solo está disponible para PostgreSQL, Oracle y MySQL/MariaDB (esta conexión es {engine})',
+      mysqlNoDatabase: 'La conexión MySQL/MariaDB no tiene una base de datos seleccionada',
     },
   },
 };
