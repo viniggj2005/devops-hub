@@ -145,6 +145,7 @@ export const lynxmodeler = {
     flags: {
       PK: 'Clave primaria',
       NN: 'No acepta NULL',
+      UQ: 'Valor único (UNIQUE)',
       ID: 'Identity (generada automáticamente)',
     },
     addColumn: 'Agregar columna',
@@ -471,6 +472,8 @@ export const lynxmodeler = {
       deferrableRemoved: 'La restricción {constraint} dejó de ser diferible (DEFERRABLE)',
       matchRemoved: 'Se quitó MATCH FULL de la clave foránea {constraint}',
       lengthIgnored: 'El tipo {type} no admite tamaño; el tamaño indicado se ignora en el SQL',
+      timePrecisionTooHigh:
+        'La precisión de {type} llega hasta {max}; déjala vacía para usar el valor por defecto de la base',
       enumDefaultUnquoted: "El default {value} necesita comillas: usa '{value}'",
       partialIndexUnsupported: 'El índice {index} tiene WHERE, que solo PostgreSQL admite',
       indexDefinitionName:

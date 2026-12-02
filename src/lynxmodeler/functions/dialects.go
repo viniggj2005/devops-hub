@@ -29,6 +29,7 @@ type Dialect struct {
 	plainName           *regexp.Regexp
 	maxIdentifier       int
 	legacyMaxIdentifier int
+	maxTimePrecision    int
 	supportsOnUpdate    bool
 	supportsSchemas     bool
 	typeKinds           map[string]bool
@@ -60,6 +61,7 @@ var postgresDialect = &Dialect{
 	reserved:         wordSet(postgresReservedWords),
 	plainName:        regexp.MustCompile(`^[a-z_][a-z0-9_$]*$`),
 	maxIdentifier:    63,
+	maxTimePrecision: 6,
 	supportsSchemas:  true,
 	supportsOnUpdate: true,
 	typeKinds:        wordSet([]string{lynxmodelerDtos.TypeKindEnum, lynxmodelerDtos.TypeKindDomain, lynxmodelerDtos.TypeKindComposite}),
@@ -107,6 +109,7 @@ var oracleDialect = &Dialect{
 	reserved:            wordSet(oracleReservedWords),
 	plainName:           regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_$#]*$`),
 	maxIdentifier:       128,
+	maxTimePrecision:    9,
 	legacyMaxIdentifier: 30,
 	typeKinds:           wordSet([]string{lynxmodelerDtos.TypeKindComposite}),
 	deleteActions:       wordSet([]string{"NO ACTION", "CASCADE", "SET NULL"}),

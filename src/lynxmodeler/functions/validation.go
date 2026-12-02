@@ -126,6 +126,11 @@ func (validator *validator) checkColumn(table *lynxmodelerDtos.TableDto, column 
 		validator.report(lynxmodelerDtos.SeverityError, "lengthRequired", table.Name, column.Name, map[string]string{"type": knownType.name})
 	} else if isKnown && knownType.length == lengthNone && column.Length != nil {
 		validator.report(lynxmodelerDtos.SeverityWarning, "lengthIgnored", table.Name, column.Name, map[string]string{"type": knownType.name})
+	} else if isKnown && knownType.category == "datetime" && column.Length != nil && *column.Length > validator.dialect.maxTimePrecision {
+		validator.report(lynxmodelerDtos.SeverityError, "timePrecisionTooHigh", table.Name, column.Name, map[string]string{
+			"type": knownType.name,
+			"max":  strconv.Itoa(validator.dialect.maxTimePrecision),
+		})
 	}
 	if userType != nil && userType.Kind == lynxmodelerDtos.TypeKindEnum && containsName(userType.Values, strings.TrimSpace(column.DefaultValue)) {
 		validator.report(lynxmodelerDtos.SeverityError, "enumDefaultUnquoted", table.Name, column.Name, map[string]string{"value": strings.TrimSpace(column.DefaultValue)})

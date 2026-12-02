@@ -159,3 +159,41 @@ func TestPgModelerIndexPredicateRoundTrip(test *testing.T) {
 		test.Errorf("the partial index predicate was lost: %+v", indexes)
 	}
 }
+
+func TestTimePrecisionAboveDialectLimitIsReported(test *testing.T) {
+	model := webhookModel()
+	model.Tables[0].Columns[1].Length = nil
+	issues, _ := ValidateModel(model)
+	if hasIssue(issues, "timePrecisionTooHigh") {
+		test.Errorf("a timestamptz without precision must be valid: %+v", issues)
+	}
+	model.Tables[0].Columns[3].Length = intValue(6)
+	issues, _ = ValidateModel(model)
+	if hasIssue(issues, "timePrecisionTooHigh") {
+		test.Errorf("timestamptz(6) is within the PostgreSQL limit: %+v", issues)
+	}
+	model.Tables[0].Columns[3].Length = intValue(255)
+	issues, _ = ValidateModel(model)
+	if !hasIssue(issues, "timePrecisionTooHigh") {
+		test.Errorf("timestamptz(255) must be reported: %+v", issues)
+	}
+}
+
+func TestLengthIsDroppedForUserTypeColumns(test *testing.T) {
+	model := webhookModel()
+	model.Tables[0].Columns[2].Length = intValue(255)
+	sql, err := GenerateDdl(model)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if strings.Contains(sql, "webhook_logs_status(255)") {
+		test.Errorf("an enum column must never receive a length\n%s", sql)
+	}
+	diff, err := DiffModels(webhookModel(), model)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if len(diff.Changes) > 0 {
+		test.Errorf("a length on an enum column is not a real change: %+v\n%s", diff.Changes, diff.Sql)
+	}
+}
