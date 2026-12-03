@@ -22,9 +22,15 @@ type httpCredential struct {
 	header string
 }
 
+type gitIdentity struct {
+	name  string
+	email string
+}
+
 type gitAuth struct {
 	sshKey     []byte
 	knownHosts string
+	identity   gitIdentity
 	http       []httpCredential
 }
 
@@ -43,8 +49,21 @@ func basicAuthHeader(username, secret string) string {
 	return "AUTHORIZATION: basic " + base64.StdEncoding.EncodeToString([]byte(username+":"+secret))
 }
 
+func (identity gitIdentity) env() []string {
+	if identity.email == "" {
+		return nil
+	}
+	return []string{
+		"GIT_AUTHOR_NAME=" + identity.name,
+		"GIT_AUTHOR_EMAIL=" + identity.email,
+		"GIT_COMMITTER_NAME=" + identity.name,
+		"GIT_COMMITTER_EMAIL=" + identity.email,
+	}
+}
+
 func (auth gitAuth) env() []string {
 	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	env = append(env, auth.identity.env()...)
 	if len(auth.http) == 0 {
 		return env
 	}
