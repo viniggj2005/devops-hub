@@ -154,6 +154,7 @@ export const lynxmodeler = {
     remove: 'Remover',
     moveUp: 'Mover para cima',
     moveDown: 'Mover para baixo',
+    dragToReorder: 'Arraste para reordenar',
     noColumns: 'Nenhuma coluna.',
     noItems: 'Nenhum item.',
     columnsHint: 'Colunas separadas por vírgula; expressões são aceitas em índices.',

@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { GripVertical, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { type TabProps, typeListId, parseOptionalNumber } from './EditorTypes';
 import { accentLink, compactInput, iconButton, toggleChip } from '../../components/FormStyles';
@@ -40,7 +40,12 @@ const togglePrimaryKey = (table: ModelTable, columnName: string): ModelTable => 
   };
 };
 
-const coversOnlyColumn = (unique: ModelUniqueConstraint, columnName: string) =>
+const dropIndicator = {
+  before: '[&>td]:bg-indigo-500/5 [&>td]:shadow-[inset_0_2px_0_0_rgb(99,102,241)]',
+  after: '[&>td]:bg-indigo-500/5 [&>td]:shadow-[inset_0_-2px_0_0_rgb(99,102,241)]',
+};
+
+const coversOnlyColumn =(unique: ModelUniqueConstraint, columnName: string) =>
   unique.columns.length === 1 && unique.columns[0] === columnName;
 
 const toggleUnique = (table: ModelTable, columnName: string, takenNames: string[]): ModelTable => {
@@ -60,6 +65,16 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
   const { dictionary } = useTranslation();
   const editorTexts = dictionary.lynxmodeler.editor;
   const primaryKeyColumns = new Set(table.primaryKey?.columns ?? []);
+  const [grabbedColumnId, setGrabbedColumnId] = useState<string | null>(null);
+  const [draggedColumnId, setDraggedColumnId] = useState<string | null>(null);
+  const [dropTargetColumnId, setDropTargetColumnId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!grabbedColumnId) return;
+    const releaseGrab = () => setGrabbedColumnId(null);
+    window.addEventListener('mouseup', releaseGrab);
+    return () => window.removeEventListener('mouseup', releaseGrab);
+  }, [grabbedColumnId]);
   const findCatalogType = (dataType: string) =>
     catalog.find((option) => option.name.toLowerCase() === dataType.trim().toLowerCase());
   const isUserType = (dataType: string) =>
@@ -88,13 +103,24 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
     });
   };
 
-  const moveColumn = (columnPosition: number, offset: number) =>
+  const moveColumn = (sourceColumnId: string, targetColumnId: string) =>
     updateTable((current) => {
+      const sourcePosition = current.columns.findIndex((column) => column.id === sourceColumnId);
+      const targetPosition = current.columns.findIndex((column) => column.id === targetColumnId);
+      if (sourcePosition < 0 || targetPosition < 0) return current;
       const columns = [...current.columns];
-      const [moved] = columns.splice(columnPosition, 1);
-      columns.splice(columnPosition + offset, 0, moved);
+      const [moved] = columns.splice(sourcePosition, 1);
+      columns.splice(targetPosition, 0, moved);
       return { ...current, columns };
     });
+
+  const draggedPosition = table.columns.findIndex((column) => column.id === draggedColumnId);
+
+  const finishDrag = () => {
+    setGrabbedColumnId(null);
+    setDraggedColumnId(null);
+    setDropTargetColumnId(null);
+  };
 
   const addColumn = () =>
     updateTable((current) => ({
@@ -110,6 +136,7 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
         <table className="w-full border-separate border-spacing-y-1">
           <thead>
             <tr>
+              <th className={`${headerCell} w-6`} />
               <th className={`${headerCell} w-[18%]`}>{editorTexts.name}</th>
               <th className={`${headerCell} w-[16%]`}>{editorTexts.type}</th>
               <th className={`${headerCell} w-14`}>{editorTexts.length}</th>
@@ -117,7 +144,7 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
               <th className={`${headerCell} w-[136px]`} />
               <th className={`${headerCell} w-[14%]`}>{editorTexts.defaultValue}</th>
               <th className={headerCell}>{editorTexts.comment}</th>
-              <th className={`${headerCell} w-[88px]`} />
+              <th className={`${headerCell} w-8`} />
             </tr>
           </thead>
           <tbody>
@@ -126,8 +153,45 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
               const userType = isUserType(column.dataType);
               const supportsScale = !userType && (catalogType?.scale ?? true);
               const supportsLength = !userType && catalogType?.length !== 'none';
+              const isDropTarget =
+                dropTargetColumnId === column.id && draggedColumnId !== null && draggedColumnId !== column.id;
+              const dropPlacement = draggedPosition < columnPosition ? dropIndicator.after : dropIndicator.before;
               return (
-                <tr key={column.id} className="align-middle">
+                <tr
+                  key={column.id}
+                  draggable={grabbedColumnId === column.id}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', column.name);
+                    setDraggedColumnId(column.id);
+                  }}
+                  onDragEnd={finishDrag}
+                  onDragOver={(event) => {
+                    if (draggedColumnId === null || draggedColumnId === column.id) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    if (dropTargetColumnId !== column.id) setDropTargetColumnId(column.id);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (draggedColumnId !== null && draggedColumnId !== column.id) {
+                      moveColumn(draggedColumnId, column.id);
+                    }
+                    finishDrag();
+                  }}
+                  className={`align-middle ${isDropTarget ? dropPlacement : ''} ${
+                    draggedColumnId === column.id ? 'opacity-40' : ''
+                  }`}
+                >
+                  <td className="px-0.5">
+                    <div
+                      title={editorTexts.dragToReorder}
+                      onMouseDown={() => setGrabbedColumnId(column.id)}
+                      className="h-7 flex items-center justify-center rounded-md text-gray-300 dark:text-zinc-600 hover:text-gray-600 dark:hover:text-zinc-300 cursor-grab active:cursor-grabbing"
+                    >
+                      <GripVertical className="w-3.5 h-3.5" />
+                    </div>
+                  </td>
                   <td className="px-1">
                     <input
                       value={column.name}
@@ -136,7 +200,7 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
                       onChange={(event) =>
                         change(
                           (current) =>
-                            renameColumn(current, table.id, column.name, event.target.value),
+                            renameColumn(current, table.id, column.id, event.target.value),
                           `${table.id}:${column.id}:name`
                         )
                       }
@@ -258,26 +322,10 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
                   <td className="px-1">
                     <div className="flex items-center justify-end">
                       <button
-                        title={editorTexts.moveUp}
-                        disabled={columnPosition === 0}
-                        className={iconButton}
-                        onClick={() => moveColumn(columnPosition, -1)}
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        title={editorTexts.moveDown}
-                        disabled={columnPosition === table.columns.length - 1}
-                        className={iconButton}
-                        onClick={() => moveColumn(columnPosition, 1)}
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" />
-                      </button>
-                      <button
                         title={editorTexts.remove}
                         className={`${iconButton} hover:!text-rose-500`}
                         onClick={() =>
-                          change((current) => removeColumn(current, table.id, column.name))
+                          change((current) => removeColumn(current, table.id, column.id))
                         }
                       >
                         <Trash2 className="w-3.5 h-3.5" />

@@ -147,7 +147,21 @@ export const renameNewTable = (table: ModelTable, nextName: string): ModelTable 
 const renameInList = (names: string[], previousName: string, nextName: string) =>
   names.map((name) => (name === previousName ? nextName : name));
 
-export const renameColumn = (
+const findColumn = (model: LynxModel, tableId: string, columnId: string) => {
+  const table = model.tables.find((candidate) => candidate.id === tableId);
+  const column = table?.columns.find((candidate) => candidate.id === columnId);
+  return table && column ? { table, column } : null;
+};
+
+const isNameSharedWithAnotherColumn = (table: ModelTable, column: ModelColumn) =>
+  table.columns.some((candidate) => candidate.id !== column.id && candidate.name === column.name);
+
+const replaceColumns = (model: LynxModel, tableId: string, columns: ModelColumn[]): LynxModel => ({
+  ...model,
+  tables: model.tables.map((table) => (table.id === tableId ? { ...table, columns } : table)),
+});
+
+const renameColumnReferences = (
   model: LynxModel,
   tableId: string,
   previousName: string,
@@ -170,9 +184,6 @@ export const renameColumn = (
     return {
       ...table,
       foreignKeys,
-      columns: table.columns.map((column) =>
-        column.name === previousName ? { ...column, name: nextName } : column
-      ),
       primaryKey: table.primaryKey && {
         ...table.primaryKey,
         columns: renameInList(table.primaryKey.columns, previousName, nextName),
@@ -193,10 +204,31 @@ export const renameColumn = (
   }),
 });
 
+export const renameColumn = (
+  model: LynxModel,
+  tableId: string,
+  columnId: string,
+  nextName: string
+): LynxModel => {
+  const found = findColumn(model, tableId, columnId);
+  if (!found) return model;
+  const { table, column } = found;
+  const relinked = isNameSharedWithAnotherColumn(table, column)
+    ? model
+    : renameColumnReferences(model, tableId, column.name, nextName);
+  return replaceColumns(
+    relinked,
+    tableId,
+    table.columns.map((candidate) =>
+      candidate.id === columnId ? { ...candidate, name: nextName } : candidate
+    )
+  );
+};
+
 const withoutName = (names: string[], removedName: string) =>
   names.filter((name) => name !== removedName);
 
-export const removeColumn = (model: LynxModel, tableId: string, columnName: string): LynxModel => ({
+const removeColumnReferences = (model: LynxModel, tableId: string, columnName: string): LynxModel => ({
   ...model,
   tables: model.tables.map((table) => {
     const foreignKeys = table.foreignKeys.filter(
@@ -214,7 +246,6 @@ export const removeColumn = (model: LynxModel, tableId: string, columnName: stri
     return {
       ...table,
       foreignKeys,
-      columns: table.columns.filter((column) => column.name !== columnName),
       primaryKey:
         table.primaryKey && primaryKeyColumns.length
           ? { ...table.primaryKey, columns: primaryKeyColumns }
@@ -232,6 +263,20 @@ export const removeColumn = (model: LynxModel, tableId: string, columnName: stri
     };
   }),
 });
+
+export const removeColumn = (model: LynxModel, tableId: string, columnId: string): LynxModel => {
+  const found = findColumn(model, tableId, columnId);
+  if (!found) return model;
+  const { table, column } = found;
+  const detached = isNameSharedWithAnotherColumn(table, column)
+    ? model
+    : removeColumnReferences(model, tableId, column.name);
+  return replaceColumns(
+    detached,
+    tableId,
+    table.columns.filter((candidate) => candidate.id !== columnId)
+  );
+};
 
 const edgeKeyBelongsTo = (edgeKey: string, tableId: string) => edgeKey.startsWith(`${tableId}:`);
 

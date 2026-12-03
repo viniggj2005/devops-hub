@@ -155,6 +155,7 @@ export const lynxmodeler = {
     remove: 'Quitar',
     moveUp: 'Subir',
     moveDown: 'Bajar',
+    dragToReorder: 'Arrastra para reordenar',
     noColumns: 'Ninguna columna.',
     noItems: 'Ningún elemento.',
     columnsHint: 'Columnas separadas por coma; los índices también aceptan expresiones.',
