@@ -1,6 +1,7 @@
 package octohubHandler
 
 import (
+	"fmt"
 	"strings"
 
 	"docker-manager-go/src/appErrors"
@@ -9,8 +10,19 @@ import (
 	"docker-manager-go/src/types"
 )
 
+func accountIdentity(account *models.GithubAccountModel) gitIdentity {
+	if account == nil || account.GithubID == 0 || account.Login == "" {
+		return gitIdentity{}
+	}
+	name := strings.TrimSpace(account.Name)
+	if name == "" {
+		name = account.Login
+	}
+	return gitIdentity{name: name, email: fmt.Sprintf("%d+%s@users.noreply.github.com", account.GithubID, account.Login)}
+}
+
 func (handlerStruct *RepositoryHandler) repositoryAuth(userID uint, account *models.GithubAccountModel, repositoryGithubID int64, remoteURL string) gitAuth {
-	auth := gitAuth{knownHosts: appKnownHostsFile()}
+	auth := gitAuth{knownHosts: appKnownHostsFile(), identity: accountIdentity(account)}
 
 	var credentials []models.GitCredentialModel
 	handlerStruct.DataBase.Where("user_id = ?", userID).Find(&credentials)

@@ -41,7 +41,15 @@ func validRepositoryName(name string) bool {
 }
 
 func runGitIn(folder string, args ...string) error {
-	out, err := processes.Command("git", append([]string{"-C", folder}, args...)...).CombinedOutput()
+	return runGitInAs(folder, gitIdentity{}, args...)
+}
+
+func runGitInAs(folder string, identity gitIdentity, args ...string) error {
+	command := processes.Command("git", append([]string{"-C", folder}, args...)...)
+	if identityEnv := identity.env(); len(identityEnv) > 0 {
+		command.Env = append(os.Environ(), identityEnv...)
+	}
+	out, err := command.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("git %s: %s", args[0], strings.TrimSpace(string(out)))
 	}
@@ -83,7 +91,7 @@ func (handlerStruct *RepositoryHandler) CreateRepository(ctx context.Context, to
 			return nil, err
 		}
 		if commitErr = runGitIn(destination, "add", "README.md"); commitErr == nil {
-			commitErr = runGitIn(destination, "commit", "-m", "Commit inicial")
+			commitErr = runGitInAs(destination, accountIdentity(account), "commit", "-m", "Commit inicial")
 		}
 	}
 
