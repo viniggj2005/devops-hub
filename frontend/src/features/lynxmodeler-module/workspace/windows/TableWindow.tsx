@@ -9,7 +9,7 @@ import React, { useCallback, useEffect } from 'react';
 import ConstraintsTab from '../editor/ConstraintsTab';
 import { useLynxModelerStore } from '../../LynxModelerStore';
 import { useTranslation } from '../../../i18n/useTranslation';
-import { replaceTable } from '../../functions/ModelEditing';
+import { replaceTable, renameNewTable } from '../../functions/ModelEditing';
 import { schemaNamesOf } from '../../functions/SchemaEditing';
 import { useTableActions } from '../../hooks/useTableActions';
 import { useWindowDraft } from '../../hooks/useWindowDraft';
@@ -151,7 +151,10 @@ const TableWindow: React.FC<WindowProps<'table'>> = ({ editorWindow, initialRect
             className={`${inputField} font-mono`}
             onChange={(event) =>
               updateTable(
-                (current) => ({ ...current, name: event.target.value }),
+                (current) =>
+                  isNew
+                    ? renameNewTable(current, event.target.value)
+                    : { ...current, name: event.target.value },
                 `${table.id}:name`
               )
             }

@@ -345,6 +345,7 @@ func GenerateDdl(model lynxmodelerDtos.ModelDto) (string, error) {
 	if !supported {
 		return "", errUnsupportedDialect.With("dialect", model.Dialect)
 	}
+	NormalizeModel(&model)
 	tables := tablesByID(model)
 	writer := &ddlWriter{dialect: dialect, types: model.Types, tables: tables}
 

@@ -144,6 +144,7 @@ export const lynxmodeler = {
     flags: {
       PK: 'Chave primária',
       NN: 'Não aceita NULL',
+      UQ: 'Valor único (UNIQUE)',
       ID: 'Identity (gerada automaticamente)',
     },
     addColumn: 'Adicionar coluna',
@@ -471,6 +472,8 @@ export const lynxmodeler = {
       deferrableRemoved: 'A restrição {constraint} deixou de ser adiável (DEFERRABLE)',
       matchRemoved: 'MATCH FULL foi removido da chave estrangeira {constraint}',
       lengthIgnored: 'O tipo {type} não aceita tamanho; o tamanho informado é ignorado no SQL',
+      timePrecisionTooHigh:
+        'A precisão de {type} vai até {max}; deixe vazio para usar o padrão do banco',
       enumDefaultUnquoted: "O default {value} precisa de aspas: use '{value}'",
       partialIndexUnsupported: 'O índice {index} tem WHERE, que só o PostgreSQL suporta',
       indexDefinitionName:

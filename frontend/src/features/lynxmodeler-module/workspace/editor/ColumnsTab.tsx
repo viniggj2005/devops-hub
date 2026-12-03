@@ -3,9 +3,20 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { type TabProps, typeListId, parseOptionalNumber } from './EditorTypes';
 import { accentLink, compactInput, iconButton, toggleChip } from '../../components/FormStyles';
-import { createColumn, removeColumn, renameColumn } from '../../functions/ModelEditing';
+import {
+  uniqueName,
+  createColumn,
+  removeColumn,
+  renameColumn,
+  constraintNames,
+} from '../../functions/ModelEditing';
+import { typeMatches } from '../../functions/TypeEditing';
 import { defaultListId, defaultSuggestions } from '../../functions/DefaultSuggestions';
-import type { ModelColumn, ModelTable } from '../../../../interfaces/LynxModelerInterfaces';
+import type {
+  ModelTable,
+  ModelColumn,
+  ModelUniqueConstraint,
+} from '../../../../interfaces/LynxModelerInterfaces';
 
 const headerCell =
   'px-1 py-1.5 text-left text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-zinc-500';
@@ -29,12 +40,30 @@ const togglePrimaryKey = (table: ModelTable, columnName: string): ModelTable => 
   };
 };
 
+const coversOnlyColumn = (unique: ModelUniqueConstraint, columnName: string) =>
+  unique.columns.length === 1 && unique.columns[0] === columnName;
+
+const toggleUnique = (table: ModelTable, columnName: string, takenNames: string[]): ModelTable => {
+  const isUnique = table.uniques.some((unique) => coversOnlyColumn(unique, columnName));
+  return {
+    ...table,
+    uniques: isUnique
+      ? table.uniques.filter((unique) => !coversOnlyColumn(unique, columnName))
+      : [
+          ...table.uniques,
+          { name: uniqueName(`${table.name}_${columnName}_uq`, takenNames), columns: [columnName] },
+        ],
+  };
+};
+
 const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateTable }) => {
   const { dictionary } = useTranslation();
   const editorTexts = dictionary.lynxmodeler.editor;
   const primaryKeyColumns = new Set(table.primaryKey?.columns ?? []);
   const findCatalogType = (dataType: string) =>
     catalog.find((option) => option.name.toLowerCase() === dataType.trim().toLowerCase());
+  const isUserType = (dataType: string) =>
+    model.types.some((userType) => typeMatches(dataType, userType));
 
   const updateColumn = (columnId: string, field: keyof ModelColumn, patch: Partial<ModelColumn>) =>
     updateTable(
@@ -49,7 +78,9 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
 
   const changeType = (column: ModelColumn, dataType: string) => {
     const knownType = findCatalogType(dataType);
-    const keepsLength = !knownType || knownType.length !== 'none';
+    const keepsLength = knownType
+      ? knownType.length !== 'none' && knownType.category !== 'datetime'
+      : !isUserType(dataType);
     updateColumn(column.id, 'dataType', {
       dataType,
       length: keepsLength ? column.length : null,
@@ -83,7 +114,7 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
               <th className={`${headerCell} w-[16%]`}>{editorTexts.type}</th>
               <th className={`${headerCell} w-14`}>{editorTexts.length}</th>
               <th className={`${headerCell} w-12`}>{editorTexts.scale}</th>
-              <th className={`${headerCell} w-[104px]`} />
+              <th className={`${headerCell} w-[136px]`} />
               <th className={`${headerCell} w-[14%]`}>{editorTexts.defaultValue}</th>
               <th className={headerCell}>{editorTexts.comment}</th>
               <th className={`${headerCell} w-[88px]`} />
@@ -92,8 +123,9 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
           <tbody>
             {table.columns.map((column, columnPosition) => {
               const catalogType = findCatalogType(column.dataType);
-              const supportsScale = catalogType?.scale ?? true;
-              const supportsLength = catalogType?.length !== 'none';
+              const userType = isUserType(column.dataType);
+              const supportsScale = !userType && (catalogType?.scale ?? true);
+              const supportsLength = !userType && catalogType?.length !== 'none';
               return (
                 <tr key={column.id} className="align-middle">
                   <td className="px-1">
@@ -137,7 +169,7 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
                     <input
                       inputMode="numeric"
                       title={editorTexts.scale}
-                      disabled={!supportsScale}
+                      disabled={!supportsScale && column.scale == null}
                       value={column.scale ?? ''}
                       className={`${compactInput} text-right disabled:opacity-30`}
                       onChange={(event) =>
@@ -166,6 +198,19 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
                         }
                       >
                         NN
+                      </button>
+                      <button
+                        title={editorTexts.flags.UQ}
+                        className={toggleChip(
+                          table.uniques.some((unique) => coversOnlyColumn(unique, column.name))
+                        )}
+                        onClick={() =>
+                          updateTable((current) =>
+                            toggleUnique(current, column.name, constraintNames(model))
+                          )
+                        }
+                      >
+                        UQ
                       </button>
                       <button
                         title={editorTexts.flags.ID}

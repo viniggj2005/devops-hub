@@ -145,6 +145,7 @@ export const lynxmodeler = {
     flags: {
       PK: 'Primary key',
       NN: 'Does not accept NULL',
+      UQ: 'Unique value (UNIQUE)',
       ID: 'Identity (generated automatically)',
     },
     addColumn: 'Add column',
@@ -474,6 +475,8 @@ export const lynxmodeler = {
       deferrableRemoved: 'The constraint {constraint} is no longer DEFERRABLE',
       matchRemoved: 'MATCH FULL was removed from the foreign key {constraint}',
       lengthIgnored: 'The type {type} takes no length; the given length is ignored in the SQL',
+      timePrecisionTooHigh:
+        'The precision of {type} goes up to {max}; leave it empty to use the database default',
       enumDefaultUnquoted: "The default {value} needs quotes: use '{value}'",
       partialIndexUnsupported: 'The index {index} has a WHERE, which only PostgreSQL supports',
       indexDefinitionName:

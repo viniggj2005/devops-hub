@@ -124,6 +124,26 @@ export const replaceTable = (model: LynxModel, table: ModelTable): LynxModel => 
   tables: model.tables.map((candidate) => (candidate.id === table.id ? table : candidate)),
 });
 
+export const renameNewTable = (table: ModelTable, nextName: string): ModelTable => {
+  const previousPrefix = `${table.name}_`;
+  const follow = <Named extends { name: string }>(named: Named): Named =>
+    named.name.startsWith(previousPrefix)
+      ? { ...named, name: `${nextName}_${named.name.slice(previousPrefix.length)}` }
+      : named;
+  return {
+    ...table,
+    name: nextName,
+    rules: table.rules.map(follow),
+    checks: table.checks.map(follow),
+    uniques: table.uniques.map(follow),
+    indexes: table.indexes.map(follow),
+    excludes: table.excludes.map(follow),
+    triggers: table.triggers.map(follow),
+    foreignKeys: table.foreignKeys.map(follow),
+    primaryKey: table.primaryKey && follow(table.primaryKey),
+  };
+};
+
 const renameInList = (names: string[], previousName: string, nextName: string) =>
   names.map((name) => (name === previousName ? nextName : name));
 

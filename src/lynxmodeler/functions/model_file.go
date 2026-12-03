@@ -159,8 +159,12 @@ func NormalizeModel(model *lynxmodelerDtos.ModelDto) {
 			}
 		}
 		for columnIndex := range table.Columns {
-			if table.Columns[columnIndex].ID == "" {
-				table.Columns[columnIndex].ID = NewID()
+			column := &table.Columns[columnIndex]
+			if column.ID == "" {
+				column.ID = NewID()
+			}
+			if findUserType(model.Types, column.DataType) != nil {
+				column.Length, column.Scale = nil, nil
 			}
 		}
 	}

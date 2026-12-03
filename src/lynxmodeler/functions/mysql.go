@@ -43,6 +43,7 @@ var mysqlDialect = &Dialect{
 	reserved:         wordSet(mysqlReservedWords),
 	plainName:        regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_$]*$`),
 	maxIdentifier:    64,
+	maxTimePrecision: 6,
 	supportsOnUpdate: true,
 	typeKinds:        wordSet([]string{lynxmodelerDtos.TypeKindEnum}),
 	deleteActions:    wordSet([]string{"NO ACTION", "RESTRICT", "CASCADE", "SET NULL"}),
