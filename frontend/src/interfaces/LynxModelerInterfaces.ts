@@ -220,6 +220,7 @@ export interface LynxModel {
   name: string;
   format: string;
   version: number;
+  edgeColor?: string;
   layout: ModelLayout;
   types: UserType[];
   dialect: LynxDialect;

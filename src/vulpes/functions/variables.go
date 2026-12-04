@@ -182,6 +182,9 @@ func (resolver *VariableResolver) ResolveHttpRequest(httpRequest vulpesDtos.Http
 	httpRequest.PathVariables = resolver.ResolveKeyValues(httpRequest.PathVariables)
 
 	body := &httpRequest.Body
+	if body.Mode == vulpesDtos.BodyRaw && body.Language == "json" {
+		body.Raw = StripJsonComments(body.Raw)
+	}
 	body.Raw = resolver.Resolve(body.Raw)
 	body.BinaryPath = resolver.Resolve(body.BinaryPath)
 	body.GraphqlQuery = resolver.Resolve(body.GraphqlQuery)

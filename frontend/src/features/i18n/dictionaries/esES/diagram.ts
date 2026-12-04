@@ -83,7 +83,9 @@ export const diagram = {
   },
   relationColor: {
     title: 'Color de la línea',
-    default: 'Por defecto del tema',
+    default: 'Color por defecto del modelo',
+    modelTitle: 'Color por defecto de las líneas',
+    themeDefault: 'Por defecto del tema',
     custom: 'Otro color…',
     colors: {
       red: 'Rojo',

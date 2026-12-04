@@ -177,19 +177,17 @@ export const preferences = {
   },
   lynxModelerColors: {
     title: 'Cores do LynxModeler',
-    description: 'Cores do diagrama: linhas das relações, tabelas, fundo e rótulos.',
+    description: 'Cores do diagrama: tabelas, fundo e rótulos.',
     enable: 'Personalizar as cores do diagrama',
     enableHint: 'Desligado, o diagrama segue o tema do módulo. Ligado, usa as cores abaixo em qualquer tema.',
-    relationHint: 'Cada relação também pode ter uma cor própria: clique com o botão direito na linha e escolha Cor da linha.',
+    relationHint:
+      'As cores das linhas ficam salvas em cada .lynx: botão direito no fundo do diagrama → Cor padrão das linhas, ou numa linha → Cor da linha.',
     groups: {
-      lines: { title: 'Linhas das relações', description: 'Cor padrão das linhas e a cor de destaque.' },
       tables: { title: 'Tabelas', description: 'Cabeçalho, corpo, texto e borda das tabelas.' },
       canvas: { title: 'Fundo', description: 'Fundo do diagrama e pontos da grade.' },
       labels: { title: 'Rótulos', description: 'Rótulos com o nome das relações.' },
     },
     colors: {
-      edge: { label: 'Linha', hint: 'Linhas sem cor própria' },
-      accent: { label: 'Destaque', hint: 'Linha selecionada e seleção' },
       header: { label: 'Cabeçalho', hint: 'Faixa com o nome da tabela' },
       headerText: { label: 'Texto do cabeçalho', hint: 'Nome da tabela' },
       node: { label: 'Corpo', hint: 'Fundo das colunas' },

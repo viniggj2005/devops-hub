@@ -99,6 +99,7 @@ func NormalizeModel(model *lynxmodelerDtos.ModelDto) {
 	if model.Layout.LineStyle == "" {
 		model.Layout.LineStyle = "curved"
 	}
+	model.EdgeColor = normalizedHexColor(model.EdgeColor)
 	if model.Layout.Edges == nil {
 		model.Layout.Edges = map[string][]lynxmodelerDtos.PointDto{}
 	}

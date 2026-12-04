@@ -37,3 +37,14 @@ func TestRelationColorRoundTrip(test *testing.T) {
 		test.Errorf("invalid colors must be dropped, got %q", invalid.Tables[0].ForeignKeys[0].Color)
 	}
 }
+
+func TestDefaultEdgeColorIsNormalized(test *testing.T) {
+	cases := map[string]string{"#4F46E5": "#4f46e5", "indigo": "", "": ""}
+	for input, expected := range cases {
+		model := lynxmodelerDtos.ModelDto{Name: "x", Dialect: lynxmodelerDtos.DialectPostgres, EdgeColor: input}
+		NormalizeModel(&model)
+		if model.EdgeColor != expected {
+			test.Errorf("edge color %q: expected %q, got %q", input, expected, model.EdgeColor)
+		}
+	}
+}

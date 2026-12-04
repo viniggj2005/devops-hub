@@ -1,5 +1,5 @@
 import { defaultSchemaOf } from './ModelEditing';
-import type { LynxModel } from '../../../interfaces/LynxModelerInterfaces';
+import type { LynxModel, ModelTable } from '../../../interfaces/LynxModelerInterfaces';
 
 export const schemaNamesOf = (model: LynxModel) => {
   const defaultSchema = defaultSchemaOf(model.dialect);
@@ -15,7 +15,15 @@ export const schemaNamesOf = (model: LynxModel) => {
   return defaultSchema ? [defaultSchema, ...sorted] : sorted;
 };
 
-export const schemaUsage = (model: LynxModel, schema: string) =>
+export const visibleSchemaOf = (model: LynxModel, schemaFilter: string | null) =>
+  model.dialect === 'postgres' && schemaFilter && schemaNamesOf(model).includes(schemaFilter)
+    ? schemaFilter
+    : null;
+
+export const tablesInSchema = (tables: ModelTable[], schema: string | null) =>
+  schema ? tables.filter((table) => table.schema === schema) : tables;
+
+export const schemaUsage =(model: LynxModel, schema: string) =>
   model.tables.filter((table) => table.schema === schema).length +
   model.types.filter((userType) => userType.schema === schema).length +
   model.sequences.filter((sequence) => sequence.schema === schema).length;

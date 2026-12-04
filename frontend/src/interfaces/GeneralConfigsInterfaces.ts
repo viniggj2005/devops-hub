@@ -101,10 +101,8 @@ export interface SqlEditorThemeConfig {
 
 export type LynxModelerColorKey =
   | 'dot'
-  | 'edge'
   | 'node'
   | 'text'
-  | 'accent'
   | 'border'
   | 'canvas'
   | 'header'

@@ -17,6 +17,7 @@ const EmptyWorkspace: React.FC = () => {
     ['Ctrl+S', shortcutTexts.save],
     [shortcutKeys.middleClick, shortcutTexts.closeTab],
     ['Ctrl+Enter', shortcutTexts.send],
+    ['Ctrl+.', shortcutTexts.comment],
     [shortcutKeys.variable, shortcutTexts.variables],
     [shortcutKeys.rightClick, shortcutTexts.actions],
     [shortcutKeys.drag, shortcutTexts.reorder],

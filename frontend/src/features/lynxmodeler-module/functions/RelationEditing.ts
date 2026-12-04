@@ -1,4 +1,10 @@
-import { generateId, uniqueName, replaceTable, constraintNames } from './ModelEditing';
+import {
+  generateId,
+  uniqueName,
+  replaceTable,
+  constraintNames,
+  referencingColumnType,
+} from './ModelEditing';
 import type {
   LynxModel,
   ModelTable,
@@ -6,12 +12,6 @@ import type {
   RelationKind,
   ModelForeignKey,
 } from '../../../interfaces/LynxModelerInterfaces';
-
-const serialBaseTypes: Record<string, string> = {
-  serial: 'integer',
-  bigserial: 'bigint',
-  smallserial: 'smallint',
-};
 
 const JUNCTION_OFFSET = { x: 0, y: 140 };
 
@@ -83,10 +83,7 @@ const linkColumns = (
       name: columnName,
       notNull,
       identity: false,
-      scale: sourceColumn.scale,
-      length: sourceColumn.length,
-      dimensions: sourceColumn.dimensions,
-      dataType: serialBaseTypes[sourceColumn.dataType.toLowerCase()] ?? sourceColumn.dataType,
+      ...referencingColumnType(sourceColumn),
     });
     return columnName;
   });

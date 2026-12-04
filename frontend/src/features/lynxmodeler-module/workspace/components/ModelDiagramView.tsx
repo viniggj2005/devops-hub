@@ -4,6 +4,7 @@ import { useLynxModelerStore } from '../../LynxModelerStore';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { removeRelation } from '../../functions/ModelEditing';
+import { tablesInSchema } from '../../functions/SchemaEditing';
 import { errorMessage } from '../../../shared/functions/ErrorMessage';
 import { LynxModelerServices } from '../../services/LynxModelerServices';
 import { tableKey } from '../../../shared/diagram/functions/DiagramLayout';
@@ -33,6 +34,7 @@ const NEW_TABLE_OFFSET = { x: 85, y: 20 };
 interface ModelDiagramViewProps {
   model: LynxModel;
   sessionId: number;
+  schema: string | null;
   selectedTableId: string | null;
   onCreateTable: (point: DiagramPoint) => void;
   onSelectTable: (tableId: string | null) => void;
@@ -43,6 +45,7 @@ interface ModelDiagramViewProps {
 
 const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
   model,
+  schema,
   sessionId,
   onSelectTable,
   onCreateTable,
@@ -57,16 +60,17 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
   const linking = useLynxModelerStore((state) => state.linking);
   const { tables, layout } = model;
   const [initialLayout] = useState(() => modelToCanvasLayout(model));
-  const diagram = useMemo(() => tablesToDiagram(tables), [tables]);
+  const visibleTables = useMemo(() => tablesInSchema(tables, schema), [tables, schema]);
+  const diagram = useMemo(() => tablesToDiagram(visibleTables), [visibleTables]);
   const placements = useMemo(
-    () => canvasPositions(tables, layout.positions),
-    [tables, layout.positions]
+    () => canvasPositions(visibleTables, layout.positions),
+    [visibleTables, layout.positions]
   );
   const tableByKey = useMemo(
-    () => new Map(tables.map((table) => [tableKeyOf(table), table])),
-    [tables]
+    () => new Map(visibleTables.map((table) => [tableKeyOf(table), table])),
+    [visibleTables]
   );
-  const selectedTable = tables.find((table) => table.id === selectedTableId);
+  const selectedTable = visibleTables.find((table) => table.id === selectedTableId);
   const linkSource = linking ? tables.find((table) => table.id === linking.sourceTableId) : null;
   const linkHint =
     linking && linkSource
@@ -119,9 +123,11 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
   const handleLayoutChange = useCallback(
     (canvasLayout: Parameters<typeof canvasLayoutToModel>[1]) => {
       const { model: currentModel, updateLayout } = useLynxModelerStore.getState();
-      if (currentModel) updateLayout(canvasLayoutToModel(currentModel, canvasLayout));
+      if (!currentModel) return;
+      const shownTables = tablesInSchema(currentModel.tables, schema);
+      updateLayout(canvasLayoutToModel(currentModel, canvasLayout, shownTables));
     },
-    []
+    [schema]
   );
 
   const handleNotesChange = useCallback(
@@ -156,8 +162,11 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
 
   const diagramColors = useGeneralConfigsStore((state) => state.lynxModelerColors);
   const paletteOverrides = useMemo(
-    () => (diagramColors.enabled ? { ...diagramColors.colors } : undefined),
-    [diagramColors]
+    () => ({
+      ...(diagramColors.enabled ? diagramColors.colors : {}),
+      ...(model.edgeColor ? { edge: model.edgeColor } : {}),
+    }),
+    [diagramColors, model.edgeColor]
   );
 
   const handleSelect = useCallback(
@@ -230,7 +239,9 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
       helpText={workspaceTexts.help}
       initialLayout={initialLayout}
       layoutDelayMs={LAYOUT_DELAY_MS}
-      emptyText={workspaceTexts.emptyModel}
+      emptyText={
+        schema ? formatMessage(workspaceTexts.emptySchema, { schema }) : workspaceTexts.emptyModel
+      }
       canvasId={`lynxmodeler-${sessionId}`}
       selectedTableKey={selectedTable ? tableKeyOf(selectedTable) : null}
       linkHint={linkHint}

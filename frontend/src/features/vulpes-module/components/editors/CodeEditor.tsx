@@ -1,12 +1,12 @@
 import { basicSetup } from 'codemirror';
-import { formatMessage } from '../../../i18n/Languages';
-import { currentDictionary } from '../../../i18n/TranslateError';
 import { xml } from '@codemirror/lang-xml';
-import { json } from '@codemirror/lang-json';
 import { html } from '@codemirror/lang-html';
-import { indentWithTab } from '@codemirror/commands';
 import { useTheme } from '../../../../hooks/use-theme';
+import { formatMessage } from '../../../i18n/Languages';
 import { javascript } from '@codemirror/lang-javascript';
+import { json, jsonLanguage } from '@codemirror/lang-json';
+import { currentDictionary } from '../../../i18n/TranslateError';
+import { indentWithTab, toggleComment } from '@codemirror/commands';
 import type { RawLanguage } from '../../../../interfaces/VulpesInterfaces';
 import { buildCodeEditorTheme } from '../../../shared/functions/CodeEditorTheme';
 import { useGeneralConfigsStore } from '../../../settings/store/GeneralConfigsStore';
@@ -15,9 +15,9 @@ import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } fr
 import { useVariableScope, type VariableScopeValue } from '../../contexts/VariableScopeContext';
 import { Annotation, Compartment, EditorSelection, EditorState, Prec, RangeSetBuilder } from '@codemirror/state';
 import { autocompletion, startCompletion, type Completion, type CompletionResult, type CompletionContext } from '@codemirror/autocomplete';
-import { keymap, Decoration, EditorView, ViewPlugin, ViewUpdate, DecorationSet, hoverTooltip, placeholder as placeholderExtension } from '@codemirror/view';
-import { buildSuggestions, describeVariable, filterSuggestions, findVariableQuery, isResponseVariable, suggestionKindLabel, variableStatusLabel, suggestionInsertion } from '../../functions/VariableSuggestions';
+import { keymap, Decoration, EditorView, ViewPlugin, ViewUpdate, DecorationSet, hoverTooltip, MatchDecorator, placeholder as placeholderExtension } from '@codemirror/view';
 import { editorSearch, searchSummary, applySearchTerm, selectSearchMatch, searchSummaryChanged, type SearchSummary, type SearchDirection } from '../../functions/EditorSearch';
+import { buildSuggestions, describeVariable, filterSuggestions, findVariableQuery, isResponseVariable, suggestionKindLabel, variableStatusLabel, suggestionInsertion } from '../../functions/VariableSuggestions';
 
 export type CodeLanguage = RawLanguage | 'graphql';
 
@@ -387,12 +387,37 @@ const variableTheme = EditorView.baseTheme({
   },
 });
 
+const JSON_COMMENT_TOKENS = { line: '//', block: { open: '/*', close: '*/' } };
+
+const jsonCommentMatcher = new MatchDecorator({
+  regexp: /^\s*\/\/.*$|\/\*.*?\*\//g,
+  decoration: Decoration.mark({ class: 'cm-vulpes-json-comment' }),
+});
+
+const jsonCommentHighlighter = [
+  ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(editorView: EditorView) {
+        this.decorations = jsonCommentMatcher.createDeco(editorView);
+      }
+      update(viewUpdate: ViewUpdate) {
+        this.decorations = jsonCommentMatcher.updateDeco(viewUpdate, this.decorations);
+      }
+    },
+    { decorations: (pluginInstance) => pluginInstance.decorations }
+  ),
+  EditorView.baseTheme({
+    '.cm-vulpes-json-comment, .cm-vulpes-json-comment *': { fontStyle: 'italic', opacity: '0.55' },
+  }),
+];
+
 const languageExtension = (language: CodeLanguage) => {
   switch (language) {
     case 'xml':
       return xml();
     case 'json':
-      return json();
+      return [json(), jsonLanguage.data.of({ commentTokens: JSON_COMMENT_TOKENS }), jsonCommentHighlighter];
     case 'html':
       return html();
     case 'javascript':
@@ -469,6 +494,7 @@ const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(({
               { key: 'Mod-f', run: focusSearch },
               { key: 'Mod-Space', run: triggerVariableCompletion },
               { key: 'Mod-/', run: triggerVariableCompletion },
+              { key: 'Mod-.', preventDefault: true, run: toggleComment },
               { key: 'Mod-Enter', run: runCommand(() => callbacks.current.onRun?.()) },
               { key: 'Mod-s', preventDefault: true, run: runCommand(() => callbacks.current.onSave?.()) },
             ])

@@ -119,10 +119,88 @@ export const addTableAt = (
   };
 };
 
-export const replaceTable = (model: LynxModel, table: ModelTable): LynxModel => ({
+const serialBaseTypes: Record<string, string> = {
+  serial: 'integer',
+  bigserial: 'bigint',
+  smallserial: 'smallint',
+};
+
+type ColumnType = Pick<ModelColumn, 'scale' | 'length' | 'dataType' | 'dimensions'>;
+
+export const referencingColumnType = (column: ColumnType): ColumnType => ({
+  scale: column.scale,
+  length: column.length,
+  dimensions: column.dimensions,
+  dataType: serialBaseTypes[column.dataType.toLowerCase()] ?? column.dataType,
+});
+
+const sameColumnType = (first: ColumnType, second: ColumnType) =>
+  first.dataType === second.dataType &&
+  (first.scale ?? null) === (second.scale ?? null) &&
+  (first.length ?? null) === (second.length ?? null) &&
+  (first.dimensions ?? 0) === (second.dimensions ?? 0);
+
+const swapTable = (model: LynxModel, table: ModelTable): LynxModel => ({
   ...model,
   tables: model.tables.map((candidate) => (candidate.id === table.id ? table : candidate)),
 });
+
+const retypedColumnsOf = (previous: ModelTable, next: ModelTable) =>
+  new Map(
+    next.columns.flatMap((column) => {
+      const before = previous.columns.find((candidate) => candidate.id === column.id);
+      return before && !sameColumnType(before, column) ? [[column.name, column] as const] : [];
+    })
+  );
+
+const followReferencedTypes = (
+  owner: ModelTable,
+  referencedTableId: string,
+  retyped: Map<string, ModelColumn>
+): ModelTable => {
+  const sources = new Map<string, ModelColumn>();
+  for (const foreignKey of owner.foreignKeys) {
+    if (foreignKey.referencedTableId !== referencedTableId) continue;
+    foreignKey.referencedColumns.forEach((referencedName, position) => {
+      const referenced = retyped.get(referencedName);
+      const ownerColumnName = foreignKey.columns[position];
+      if (referenced && ownerColumnName) sources.set(ownerColumnName, referenced);
+    });
+  }
+  let changed = false;
+  const columns = owner.columns.map((column) => {
+    const referenced = sources.get(column.name);
+    if (!referenced) return column;
+    const columnType = referencingColumnType(referenced);
+    if (sameColumnType(column, columnType)) return column;
+    changed = true;
+    return { ...column, ...columnType };
+  });
+  return changed ? { ...owner, columns } : owner;
+};
+
+const propagateReferencedTypes = (
+  model: LynxModel,
+  previous: ModelTable,
+  next: ModelTable
+): LynxModel => {
+  const retyped = retypedColumnsOf(previous, next);
+  if (!retyped.size) return model;
+  return model.tables.reduce((current, { id: ownerId }) => {
+    const owner = current.tables.find((table) => table.id === ownerId);
+    if (!owner) return current;
+    const followed = followReferencedTypes(owner, next.id, retyped);
+    return followed === owner
+      ? current
+      : propagateReferencedTypes(swapTable(current, followed), owner, followed);
+  }, model);
+};
+
+export const replaceTable = (model: LynxModel, table: ModelTable): LynxModel => {
+  const previous = model.tables.find((candidate) => candidate.id === table.id);
+  const replaced = swapTable(model, table);
+  return previous ? propagateReferencedTypes(replaced, previous, table) : replaced;
+};
 
 export const renameNewTable = (table: ModelTable, nextName: string): ModelTable => {
   const previousPrefix = `${table.name}_`;

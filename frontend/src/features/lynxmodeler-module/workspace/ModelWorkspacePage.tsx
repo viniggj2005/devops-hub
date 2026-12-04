@@ -19,7 +19,8 @@ import { useWorkspaceMenus } from '../hooks/useWorkspaceMenus';
 import React, { useCallback, useEffect, useState } from 'react';
 import { typeListId, baseTypeListId } from './editor/EditorTypes';
 import { errorMessage } from '../../shared/functions/ErrorMessage';
-import { primaryButton, toolButton } from '../components/FormStyles';
+import { compactInput, primaryButton, toolButton } from '../components/FormStyles';
+import { schemaNamesOf, visibleSchemaOf } from '../functions/SchemaEditing';
 import { LynxModelerServices } from '../services/LynxModelerServices';
 import ImportDatabaseModal from '../home/components/ImportDatabaseModal';
 import type { DiagramPoint } from '../../../interfaces/DiagramInterfaces';
@@ -74,21 +75,35 @@ const ModelWorkspacePage: React.FC = () => {
   const lynxTabId = useAppStore((state) => state.tabs.find((tab) => tab.type === 'lynxmodeler')?.id);
   const canDetach = useAppStore((state) => Boolean(lynxTabId && state.canOpenInNewWindow(lynxTabId)));
   const menus = useWorkspaceMenus(showDdl);
-  const { view, model, dirty, past, future, filePath, sessionId, typeCatalogs, selectedTableId } =
-    useLynxModelerStore(
-      useShallow((state) => ({
-        view: state.view,
-        model: state.model,
-        dirty: state.dirty,
-        past: state.past,
-        future: state.future,
-        filePath: state.filePath,
-        sessionId: state.sessionId,
-        typeCatalogs: state.typeCatalogs,
-        selectedTableId: state.selectedTableId,
-      }))
-    );
-  const { undo, redo, applyChange, selectTable, openWindow } = useLynxModelerStore.getState();
+  const {
+    view,
+    model,
+    dirty,
+    past,
+    future,
+    filePath,
+    sessionId,
+    schemaFilter,
+    typeCatalogs,
+    selectedTableId,
+  } = useLynxModelerStore(
+    useShallow((state) => ({
+      view: state.view,
+      model: state.model,
+      dirty: state.dirty,
+      past: state.past,
+      future: state.future,
+      filePath: state.filePath,
+      sessionId: state.sessionId,
+      schemaFilter: state.schemaFilter,
+      typeCatalogs: state.typeCatalogs,
+      selectedTableId: state.selectedTableId,
+    }))
+  );
+  const { undo, redo, applyChange, selectTable, openWindow, setSchemaFilter } =
+    useLynxModelerStore.getState();
+  const visibleSchema = model ? visibleSchemaOf(model, schemaFilter) : null;
+  const newTableSchema = visibleSchema ?? undefined;
   const { issues, validating } = useModelIssues(model);
   const { errors, warnings } = countBySeverity(issues);
   const dialect = model?.dialect;
@@ -102,8 +117,8 @@ const ModelWorkspacePage: React.FC = () => {
   }, [token, dialect]);
 
   const createTableAt = useCallback(
-    (point: DiagramPoint) => tableActions.createTable(point),
-    [tableActions]
+    (point: DiagramPoint) => tableActions.createTable(point, newTableSchema),
+    [tableActions, newTableSchema]
   );
 
   const previewConversion = async (targetDialect: LynxDialect) => {
@@ -132,6 +147,7 @@ const ModelWorkspacePage: React.FC = () => {
       ? model?.tables.find((candidate) => candidate.name === tableName)
       : undefined;
     if (table) {
+      if (visibleSchema && table.schema !== visibleSchema) setSchemaFilter(table.schema);
       selectTable(table.id);
       openWindow(tableWindow(table.id));
       return;
@@ -280,7 +296,10 @@ const ModelWorkspacePage: React.FC = () => {
           <Redo2 className="w-3.5 h-3.5" />
         </button>
         <span className="h-5 w-px mx-1 bg-gray-200 dark:bg-white/10" />
-        <button className={toolButton} onClick={() => tableActions.createTable(null)}>
+        <button
+          className={toolButton}
+          onClick={() => tableActions.createTable(null, newTableSchema)}
+        >
           <CirclePlus className="w-3.5 h-3.5" /> {workspaceTexts.addTable}
         </button>
         <button className={toolButton} onClick={() => openWindow(typesWindow())}>
@@ -293,6 +312,22 @@ const ModelWorkspacePage: React.FC = () => {
           <button className={toolButton} onClick={() => openWindow(schemasWindow())}>
             <FolderTree className="w-3.5 h-3.5" /> {workspaceTexts.schemas}
           </button>
+        )}
+        {model.dialect === 'postgres' && (
+          <select
+            value={visibleSchema ?? ''}
+            title={workspaceTexts.schemaFilter}
+            aria-label={workspaceTexts.schemaFilter}
+            onChange={(event) => setSchemaFilter(event.target.value || null)}
+            className={`${compactInput} !w-auto max-w-[180px] h-8 font-semibold`}
+          >
+            <option value="">{workspaceTexts.allSchemas}</option>
+            {schemaNamesOf(model).map((schema) => (
+              <option key={schema} value={schema}>
+                {schema}
+              </option>
+            ))}
+          </select>
         )}
         <button
           className={toolButton}
@@ -357,8 +392,9 @@ const ModelWorkspacePage: React.FC = () => {
       <div className="relative flex-1 min-h-0 flex flex-col">
         <div className="flex-1 min-h-0">
           <ModelDiagramView
-            key={sessionId}
+            key={`${sessionId}:${visibleSchema ?? ''}`}
             model={model}
+            schema={visibleSchema}
             sessionId={sessionId}
             selectedTableId={selectedTableId}
             onSelectTable={selectTable}

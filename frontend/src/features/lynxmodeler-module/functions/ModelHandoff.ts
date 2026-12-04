@@ -9,9 +9,11 @@ interface LynxModelerHandoff {
 }
 
 const captureSession = () => {
-  const { model, dirty, filePath, savedModel } = useLynxModelerStore.getState();
+  const { model, dirty, filePath, savedModel, schemaFilter } = useLynxModelerStore.getState();
   if (!model) return '';
-  const handoff: LynxModelerHandoff = { session: { model, dirty, filePath, savedModel } };
+  const handoff: LynxModelerHandoff = {
+    session: { model, dirty, filePath, savedModel, schemaFilter },
+  };
   return JSON.stringify(handoff);
 };
 
