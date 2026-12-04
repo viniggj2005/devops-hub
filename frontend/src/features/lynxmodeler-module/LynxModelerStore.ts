@@ -31,6 +31,7 @@ export interface TransferredSession {
   model: LynxModel;
   filePath: string | null;
   savedModel: LynxModel | null;
+  schemaFilter?: string | null;
 }
 
 interface LastChange {
@@ -52,6 +53,7 @@ interface LynxModelerState {
   linking: LinkingState | null;
   windows: EditorWindow[];
   pendingDrafts: string[];
+  schemaFilter: string | null;
   savedModel: LynxModel | null;
   lastChange: LastChange | null;
   selectedTableId: string | null;
@@ -85,6 +87,7 @@ interface LynxModelerState {
   openWindow: (content: EditorWindowContent) => void;
   dismissImportIssues: () => void;
   selectTable: (tableId: string | null) => void;
+  setSchemaFilter: (schema: string | null) => void;
   updateLayout: (layout: ModelLayout) => void;
   newModel: (name: string, dialect: LynxDialect) => void;
   loadRecents: (token: string) => Promise<void>;
@@ -115,6 +118,7 @@ const initialState = {
   lastChange: null,
   importIssues: null,
   pendingFile: null,
+  schemaFilter: null,
   selectedTableId: null,
   view: 'home' as LynxView,
 };
@@ -139,6 +143,7 @@ export const useLynxModelerStore = create<LynxModelerState>((set, get) => {
       future: [],
       importIssues,
       lastChange: null,
+      schemaFilter: null,
       view: 'workspace',
       selectedTableId: null,
       sessionId: state.sessionId + 1,
@@ -152,6 +157,15 @@ export const useLynxModelerStore = create<LynxModelerState>((set, get) => {
     setView: (view) => set({ view }),
 
     selectTable: (selectedTableId) => set({ selectedTableId }),
+
+    setSchemaFilter: (schemaFilter) =>
+      set((state) => {
+        const selectedTable = state.model?.tables.find(
+          (table) => table.id === state.selectedTableId
+        );
+        const keepSelection = !schemaFilter || selectedTable?.schema === schemaFilter;
+        return { schemaFilter, selectedTableId: keepSelection ? state.selectedTableId : null };
+      }),
 
     startLinking: (sourceTableId, kind) => set({ linking: { sourceTableId, kind } }),
 
@@ -188,8 +202,10 @@ export const useLynxModelerStore = create<LynxModelerState>((set, get) => {
 
     queueFile: (pendingFile) => set({ pendingFile }),
 
-    adoptSession: (session) =>
-      startSession(session.model, session.filePath, session.dirty, null, session.savedModel),
+    adoptSession: (session) => {
+      startSession(session.model, session.filePath, session.dirty, null, session.savedModel);
+      set({ schemaFilter: session.schemaFilter ?? null });
+    },
 
     openModelFile: async (token, file) => {
       if (file.kind === 'lynx') {

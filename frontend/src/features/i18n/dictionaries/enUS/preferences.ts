@@ -179,19 +179,17 @@ export const preferences: Dictionary['preferences'] = {
   },
   lynxModelerColors: {
     title: 'LynxModeler colors',
-    description: 'Diagram colors: relationship lines, tables, background and labels.',
+    description: 'Diagram colors: tables, background and labels.',
     enable: 'Customize the diagram colors',
     enableHint: 'Off, the diagram follows the module theme. On, it uses the colors below in any theme.',
-    relationHint: 'Each relationship can also have its own color: right click the line and pick Line color.',
+    relationHint:
+      'Line colors are saved in each .lynx file: right click the diagram background → Default line color, or a line → Line color.',
     groups: {
-      lines: { title: 'Relationship lines', description: 'Default line color and the highlight color.' },
       tables: { title: 'Tables', description: 'Table header, body, text and border.' },
       canvas: { title: 'Background', description: 'Diagram background and grid dots.' },
       labels: { title: 'Labels', description: 'Labels with the relationship name.' },
     },
     colors: {
-      edge: { label: 'Line', hint: 'Lines without their own color' },
-      accent: { label: 'Highlight', hint: 'Selected line and selection' },
       header: { label: 'Header', hint: 'Bar with the table name' },
       headerText: { label: 'Header text', hint: 'Table name' },
       node: { label: 'Body', hint: 'Column background' },

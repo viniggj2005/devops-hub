@@ -120,6 +120,25 @@ interface LayoutKeyMaps {
   edgeIdByKey: Map<string, string>;
 }
 
+const edgeIdOf = (table: ModelTable, foreignKeyIndex: number) =>
+  `${table.id}:${relationNameOf(table, foreignKeyIndex)}`;
+
+const hiddenEdgeIdsOf = (tables: ModelTable[], visibleTables: ModelTable[]) => {
+  const visibleIds = new Set(visibleTables.map((table) => table.id));
+  return new Set(
+    tables.flatMap((table) =>
+      table.foreignKeys.flatMap((foreignKey, foreignKeyIndex) =>
+        visibleIds.has(table.id) && visibleIds.has(foreignKey.referencedTableId)
+          ? []
+          : [edgeIdOf(table, foreignKeyIndex)]
+      )
+    )
+  );
+};
+
+const pickKeys = <Value>(record: Record<string, Value>, keys: Set<string>) =>
+  Object.fromEntries(Object.entries(record).filter(([key]) => keys.has(key)));
+
 const layoutKeyMaps = (tables: ModelTable[]): LayoutKeyMaps => {
   const maps: LayoutKeyMaps = {
     tableKeyById: new Map(),
@@ -133,7 +152,7 @@ const layoutKeyMaps = (tables: ModelTable[]): LayoutKeyMaps => {
     maps.tableIdByKey.set(key, table.id);
     table.foreignKeys.forEach((_foreignKey, foreignKeyIndex) => {
       const relationName = relationNameOf(table, foreignKeyIndex);
-      const edgeId = `${table.id}:${relationName}`;
+      const edgeId = edgeIdOf(table, foreignKeyIndex);
       const edgeKey = `${key}:${relationName}`;
       maps.edgeKeyById.set(edgeId, edgeKey);
       maps.edgeIdByKey.set(edgeKey, edgeId);
@@ -166,13 +185,24 @@ export function modelToCanvasLayout(model: LynxModel): SavedDiagramLayout {
   };
 }
 
-export function canvasLayoutToModel(model: LynxModel, layout: SavedDiagramLayout): ModelLayout {
-  const maps = layoutKeyMaps(model.tables);
+export function canvasLayoutToModel(
+  model: LynxModel,
+  layout: SavedDiagramLayout,
+  visibleTables: ModelTable[] = model.tables
+): ModelLayout {
+  const maps = layoutKeyMaps(visibleTables);
+  const hiddenEdgeIds = hiddenEdgeIdsOf(model.tables, visibleTables);
   return {
     keysOnly: layout.keysOnly,
     lineStyle: layout.lineStyle,
     positions: { ...model.layout.positions, ...remapKeys(layout.positions, maps.tableIdByKey) },
-    edges: remapKeys(layout.edges, maps.edgeIdByKey),
-    anchors: remapKeys(layout.anchors, maps.edgeIdByKey),
+    edges: {
+      ...pickKeys(model.layout.edges, hiddenEdgeIds),
+      ...remapKeys(layout.edges, maps.edgeIdByKey),
+    },
+    anchors: {
+      ...pickKeys(model.layout.anchors, hiddenEdgeIds),
+      ...remapKeys(layout.anchors, maps.edgeIdByKey),
+    },
   };
 }

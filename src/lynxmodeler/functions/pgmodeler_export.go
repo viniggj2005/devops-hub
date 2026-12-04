@@ -2,6 +2,7 @@ package lynxmodelerFunctions
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/xml"
 	"errors"
 	"io"
@@ -386,8 +387,8 @@ func (writer *pgModelerWriter) writeRelationships() {
 			element := "<relationship" + attribute("name", writer.relationshipName(table, referenced)) + attribute("type", "relfk") + attribute("layers", "0") +
 				attribute("src-table", writer.qualifiedTable(table)) + attribute("dst-table", writer.qualifiedTable(referenced)) +
 				attribute("reference-fk", foreignKey.Name) + attribute("src-required", "false") + attribute("dst-required", strconv.FormatBool(required))
-			if foreignKey.Color != "" {
-				element += attribute("custom-color", foreignKey.Color)
+			if color := cmp.Or(foreignKey.Color, writer.model.EdgeColor); color != "" {
+				element += attribute("custom-color", color)
 			}
 			points := writer.model.Layout.Edges[edgeKey(table.ID, foreignKey.Name)]
 			movedLabel := foreignKey.Label != nil && (foreignKey.Label.X != 0 || foreignKey.Label.Y != 0)

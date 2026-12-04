@@ -49,6 +49,10 @@ export const lynxmodeler = {
     diff: 'Diff',
     types: 'Types',
     schemas: 'Schemas',
+    allSchemas: 'All schemas',
+    schemaFilter: 'Show only the tables of the schema',
+    emptySchema:
+      'No tables in schema {schema}. Double click the background to create one in it.',
     issues: 'Issues',
     diffHint:
       'Compare the model with the saved version, another file or a database and generate the migration script',

@@ -6,10 +6,8 @@ import {
 
 export const defaultLynxModelerColors: LynxModelerColors = {
   dot: '#d4d4d8',
-  edge: '#4f46e5',
   node: '#ffffff',
   text: '#18181b',
-  accent: '#6366f1',
   border: '#d4d4d8',
   canvas: '#fafafa',
   header: '#4f46e5',
@@ -25,10 +23,9 @@ export const defaultLynxModelerColorsConfig = (): LynxModelerColorsConfig => ({
 });
 
 export const lynxModelerColorGroups: {
-  id: 'lines' | 'tables' | 'canvas' | 'labels';
+  id: 'tables' | 'canvas' | 'labels';
   keys: LynxModelerColorKey[];
 }[] = [
-  { id: 'lines', keys: ['edge', 'accent'] },
   { id: 'tables', keys: ['header', 'headerText', 'node', 'text', 'border'] },
   { id: 'canvas', keys: ['canvas', 'dot'] },
   { id: 'labels', keys: ['labelFill', 'labelText', 'labelBorder'] },

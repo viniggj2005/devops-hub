@@ -5,11 +5,11 @@ import DiagramRelationLabel from './DiagramRelationLabel';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { Themes, useTheme } from '../../../../hooks/use-theme';
 import { accentClasses } from '../../constants/AccentClasses';
+import { colorMenuItems } from '../functions/ColorMenu';
 import { moduleByConfigName } from '../../constants/AppModules';
 import {
   noteColorOptions,
   buildDiagramPalette,
-  relationColorOptions,
   type DiagramPalette,
 } from '../constants/DiagramPalette';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -559,18 +559,6 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     });
   };
 
-  const pickCustomRelationColor = (relation: DiagramRelation) => {
-    const picker = document.createElement('input');
-    picker.type = 'color';
-    picker.value = relation.color || palette.edge;
-    picker.addEventListener(
-      'change',
-      () => onRelationColorChangeRef.current?.(relation, picker.value.toLowerCase()),
-      { once: true }
-    );
-    picker.click();
-  };
-
   const relationAppearanceItems = (relation: DiagramRelation): ContextMenuItem[] => {
     const items: ContextMenuItem[] = [];
     if (onRelationLabelChange) {
@@ -584,24 +572,13 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       items.push({
         icon: Palette,
         label: diagramTexts.relationColor.title,
-        items: [
-          {
-            label: diagramTexts.relationColor.default,
-            disabled: !relation.color,
-            onClick: () => onRelationColorChange(relation, null),
-          },
-          { separator: true },
-          ...relationColorOptions.map((option) => ({
-            label: diagramTexts.relationColor.colors[option.key],
-            disabled: relation.color === option.value,
-            onClick: () => onRelationColorChange(relation, option.value),
-          })),
-          { separator: true },
-          {
-            label: diagramTexts.relationColor.custom,
-            onClick: () => pickCustomRelationColor(relation),
-          },
-        ],
+        items: colorMenuItems({
+          selected: relation.color,
+          initialColor: palette.edge,
+          texts: diagramTexts.relationColor,
+          resetLabel: diagramTexts.relationColor.default,
+          onChange: (color) => onRelationColorChangeRef.current?.(relation, color),
+        }),
       });
     }
     return items.length ? [...items, { separator: true }] : [];

@@ -2,9 +2,10 @@ import { useCallback } from 'react';
 import { useTableActions } from './useTableActions';
 import { useLynxModelerStore } from '../LynxModelerStore';
 import { useTranslation } from '../../i18n/useTranslation';
-import { schemaNamesOf } from '../functions/SchemaEditing';
+import { schemaNamesOf, visibleSchemaOf } from '../functions/SchemaEditing';
 import { removeRelation } from '../functions/ModelEditing';
 import { supportedTypeKinds } from '../functions/TypeEditing';
+import { colorMenuItems } from '../../shared/diagram/functions/ColorMenu';
 import type { DiagramPoint } from '../../../interfaces/DiagramInterfaces';
 import type { ContextMenuItem } from '../../shared/components/menus/AccentContextMenu';
 import type {
@@ -28,6 +29,7 @@ import {
   Link2,
   Pencil,
   Shapes,
+  Palette,
   Table2,
   Trash2,
   Unlink,
@@ -39,6 +41,7 @@ import {
 } from 'lucide-react';
 
 const SCHEMA_MENU_LIMIT = 6;
+const PICKER_START_COLOR = '#6366f1';
 const RELATION_MENU_LIMIT = 6;
 
 const relationKinds: RelationKind[] = ['oneToMany', 'oneToOne', 'manyToMany'];
@@ -51,11 +54,14 @@ export const useWorkspaceMenus = (onShowDdl: () => void) => {
 
   const canvasMenuItems = useCallback(
     (point: DiagramPoint): ContextMenuItem[] => {
-      const { model, openWindow } = useLynxModelerStore.getState();
+      const { model, openWindow, applyChange, schemaFilter } = useLynxModelerStore.getState();
       if (!model) return [];
-      const schemas = model.dialect === 'postgres' ? schemaNamesOf(model) : [];
+      const colorTexts = dictionary.diagram.relationColor;
+      const visibleSchema = visibleSchemaOf(model, schemaFilter);
+      const allSchemas = model.dialect === 'postgres' ? schemaNamesOf(model) : [];
+      const schemas = visibleSchema ? [visibleSchema] : allSchemas;
       const tableItems: ContextMenuItem[] =
-        schemas.length > 1
+        schemas.length > 1 || visibleSchema
           ? schemas.slice(0, SCHEMA_MENU_LIMIT).map((schema) => ({
               icon: Table2,
               label: formatMessage(menuTexts.newTableInSchema, { schema }),
@@ -96,6 +102,19 @@ export const useWorkspaceMenus = (onShowDdl: () => void) => {
         { icon: Shapes, label: menuTexts.manageTypes, onClick: () => openWindow(typesWindow()) },
         ...schemaItems,
         { separator: true },
+        {
+          icon: Palette,
+          label: colorTexts.modelTitle,
+          items: colorMenuItems({
+            texts: colorTexts,
+            selected: model.edgeColor,
+            resetLabel: colorTexts.themeDefault,
+            initialColor: PICKER_START_COLOR,
+            onChange: (color) =>
+              applyChange((current) => ({ ...current, edgeColor: color ?? undefined })),
+          }),
+        },
+        { separator: true },
         { icon: FileDiff, label: menuTexts.compare, onClick: () => openWindow(diffWindow()) },
         {
           icon: DatabaseBackup,
@@ -105,7 +124,7 @@ export const useWorkspaceMenus = (onShowDdl: () => void) => {
         { icon: Code2, label: menuTexts.showDdl, onClick: onShowDdl },
       ];
     },
-    [actions, formatMessage, menuTexts, onShowDdl]
+    [actions, dictionary, formatMessage, menuTexts, onShowDdl]
   );
 
   const tableMenuItems = useCallback(

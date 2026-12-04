@@ -379,6 +379,7 @@ export const vulpes: Dictionary['vulpes'] = {
       save: 'Guardar la solicitud',
       closeTab: 'Cerrar una pestaña',
       send: 'Enviar, invocar o emitir',
+      comment: 'Comentar o descomentar líneas del body',
       variables: 'Usar variables del entorno',
       actions: 'Acciones de colecciones y carpetas',
       reorder: 'Ordenar solicitudes y carpetas',

@@ -229,4 +229,5 @@ type ModelDto struct {
 	Schemas   []string             `json:"schemas"`
 	Sequences []SequenceDto        `json:"sequences"`
 	Preserved []PreservedObjectDto `json:"preserved"`
+	EdgeColor string               `json:"edgeColor,omitempty"`
 }

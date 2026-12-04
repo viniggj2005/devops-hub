@@ -5,7 +5,7 @@ import { useTranslation } from '../../i18n/useTranslation';
 import { useDebouncedDraft } from '../hooks/useDebouncedDraft';
 import { useGeneralConfigsStore } from '../store/GeneralConfigsStore';
 import { moduleByConfigName } from '../../shared/constants/AppModules';
-import { buildDiagramPalette } from '../../shared/diagram/constants/DiagramPalette';
+import { buildDiagramPalette, type DiagramPalette } from '../../shared/diagram/constants/DiagramPalette';
 import { LynxModelerColors } from '../../../interfaces/GeneralConfigsInterfaces';
 import {
   lynxModelerColorGroups,
@@ -17,7 +17,12 @@ const PREVIEW_TABLES = [
   { x: 236, title: 'orders', rows: ['id', 'customer_id', 'total'] },
 ];
 
-const LynxModelerColorsPreview: React.FC<{ colors: LynxModelerColors }> = ({ colors }) => (
+interface LynxModelerColorsPreviewProps {
+  colors: LynxModelerColors;
+  lines: Pick<DiagramPalette, 'edge' | 'accent'>;
+}
+
+const LynxModelerColorsPreview: React.FC<LynxModelerColorsPreviewProps> = ({ colors, lines }) => (
   <svg viewBox="0 0 400 150" className="w-full rounded-xl border border-gray-200 dark:border-white/10">
     <defs>
       <pattern id="lynx-preview-dots" width="16" height="16" patternUnits="userSpaceOnUse">
@@ -26,8 +31,8 @@ const LynxModelerColorsPreview: React.FC<{ colors: LynxModelerColors }> = ({ col
     </defs>
     <rect width="400" height="150" fill={colors.canvas} />
     <rect width="400" height="150" fill="url(#lynx-preview-dots)" />
-    <path d="M 164 62 C 200 62, 200 92, 236 92" fill="none" stroke={colors.edge} strokeWidth="1.6" />
-    <path d="M 164 106 C 200 106, 200 118, 236 118" fill="none" stroke={colors.accent} strokeWidth="2.4" />
+    <path d="M 164 62 C 200 62, 200 92, 236 92" fill="none" stroke={lines.edge} strokeWidth="1.6" />
+    <path d="M 164 106 C 200 106, 200 118, 236 118" fill="none" stroke={lines.accent} strokeWidth="2.4" />
     <rect x="166" y="66" width="68" height="16" rx="3" fill={colors.labelFill} stroke={colors.labelBorder} />
     <text x="200" y="77" textAnchor="middle" fontSize="8" fill={colors.labelText}>
       customer_fk
@@ -62,14 +67,19 @@ const LynxModelerColorsSettings: React.FC = () => {
   const saveConfig = useCallback(setLynxModelerColors, [setLynxModelerColors]);
   const [draftConfig, setDraftConfig] = useDebouncedDraft(savedConfig, saveConfig);
 
-  const themeColors = useMemo(() => {
+  const palette = useMemo(() => {
     const customTheme = moduleConfig.theme === 'custom' ? moduleConfig.customTheme : null;
     const isDark = moduleConfig.theme === 'dark' || customTheme?.base === 'dark';
-    const palette = buildDiagramPalette(isDark, customTheme, moduleByConfigName.lynxmodeler.accentFamily);
-    return Object.fromEntries(
-      Object.keys(defaultLynxModelerColorsConfig().colors).map((key) => [key, palette[key as keyof LynxModelerColors]]),
-    ) as LynxModelerColors;
+    return buildDiagramPalette(isDark, customTheme, moduleByConfigName.lynxmodeler.accentFamily);
   }, [moduleConfig]);
+
+  const themeColors = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.keys(defaultLynxModelerColorsConfig().colors).map((key) => [key, palette[key as keyof LynxModelerColors]]),
+      ) as LynxModelerColors,
+    [palette],
+  );
 
   const shownColors = draftConfig.enabled ? draftConfig.colors : themeColors;
 
@@ -135,7 +145,7 @@ const LynxModelerColorsSettings: React.FC = () => {
 
         <div className="xl:sticky xl:top-4 self-start space-y-3">
           <h3 className="text-sm font-semibold">{common.preview}</h3>
-          <LynxModelerColorsPreview colors={shownColors} />
+          <LynxModelerColorsPreview colors={shownColors} lines={palette} />
           <p className="text-xs text-gray-500 dark:text-zinc-400">{colorsTexts.relationHint}</p>
         </div>
       </div>

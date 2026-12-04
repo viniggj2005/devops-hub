@@ -377,6 +377,7 @@ export const vulpes = {
       save: 'Salvar a requisição',
       closeTab: 'Fechar uma aba',
       send: 'Enviar, invocar ou emitir',
+      comment: 'Comentar ou descomentar linhas do body',
       variables: 'Usar variáveis do ambiente',
       actions: 'Ações de coleções e pastas',
       reorder: 'Ordenar requisições e pastas',
