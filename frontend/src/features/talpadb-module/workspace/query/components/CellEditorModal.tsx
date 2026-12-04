@@ -1,7 +1,9 @@
-import { Modal } from '../../../../shared/components/modals/Modal';
+import JsonCodeEditor from './JsonCodeEditor';
 import { useTranslation } from '../../../../i18n/useTranslation';
+import { Modal } from '../../../../shared/components/modals/Modal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { copyToClipboard } from '../../../../shared/functions/clipboard';
+import { isJsonType, prettyJson } from '../../../functions/JsonHighlight';
 import { Braces, Check, Copy, PencilLine, RotateCcw } from 'lucide-react';
 import type { QueryCell, QueryColumn } from '../../../../../interfaces/TalpadbInterfaces';
 
@@ -25,16 +27,7 @@ interface CellEditorModalProps {
   onApply: (value: QueryCell) => void;
 }
 
-const isJsonType = (dataType: string) => dataType === 'json' || dataType === 'jsonb';
 const isBooleanType = (dataType: string) => dataType === 'bool' || dataType === 'boolean';
-
-const prettyJson = (value: string) => {
-  try {
-    return JSON.stringify(JSON.parse(value), null, 2);
-  } catch {
-    return value;
-  }
-};
 
 const initialDraft = (target: CellEditTarget) => {
   if (target.value === null || target.value === undefined) return '';
@@ -215,7 +208,18 @@ const CellEditorModal: React.FC<CellEditorModalProps> = ({ target, onApply, onRe
           </div>
         </div>
 
-        {mode === 'value' ? (
+        {mode === 'value' && isJsonType(dataType) ? (
+          <JsonCodeEditor
+            autoFocus
+            value={draft}
+            onSubmit={apply}
+            onChange={(nextDraft) => {
+              setDraft(nextDraft);
+              setError(null);
+            }}
+            className="h-[45vh] min-h-[180px] resize-y"
+          />
+        ) : mode === 'value' ? (
           <textarea
             ref={textareaRef}
             value={draft}

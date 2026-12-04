@@ -11,6 +11,7 @@ import {
   constraintNames,
 } from '../../functions/ModelEditing';
 import { typeMatches } from '../../functions/TypeEditing';
+import { supportsIdentity } from '../../functions/ConstraintSupport';
 import { defaultListId, defaultSuggestions } from '../../functions/DefaultSuggestions';
 import type {
   ModelTable,
@@ -91,15 +92,20 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
       `${table.id}:${columnId}:${field}`
     );
 
+  const acceptsLength = (dataType: string) => {
+    const knownType = findCatalogType(dataType);
+    return knownType ? knownType.length !== 'none' && knownType.category !== 'datetime' : !isUserType(dataType);
+  };
+
   const changeType = (column: ModelColumn, dataType: string) => {
     const knownType = findCatalogType(dataType);
-    const keepsLength = knownType
-      ? knownType.length !== 'none' && knownType.category !== 'datetime'
-      : !isUserType(dataType);
+    const keepsLength = acceptsLength(dataType);
+    const losesIdentity = Boolean(knownType) && !supportsIdentity(model.dialect, { ...column, dataType });
     updateColumn(column.id, 'dataType', {
       dataType,
       length: keepsLength ? column.length : null,
       scale: keepsLength && knownType?.scale !== false ? column.scale : null,
+      ...(losesIdentity ? { identity: false } : {}),
     });
   };
 
@@ -152,7 +158,9 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
               const catalogType = findCatalogType(column.dataType);
               const userType = isUserType(column.dataType);
               const supportsScale = !userType && (catalogType?.scale ?? true);
-              const supportsLength = !userType && catalogType?.length !== 'none';
+              const supportsLength = acceptsLength(column.dataType);
+              const identityAllowed = supportsIdentity(model.dialect, column);
+              const identityActive = column.identity && identityAllowed;
               const isDropTarget =
                 dropTargetColumnId === column.id && draggedColumnId !== null && draggedColumnId !== column.id;
               const dropPlacement = draggedPosition < columnPosition ? dropIndicator.after : dropIndicator.before;
@@ -277,12 +285,13 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
                         UQ
                       </button>
                       <button
+                        disabled={!identityAllowed}
                         title={editorTexts.flags.ID}
-                        className={toggleChip(column.identity)}
+                        className={`${toggleChip(identityActive)} disabled:opacity-30 disabled:cursor-not-allowed`}
                         onClick={() =>
                           updateColumn(column.id, 'identity', {
-                            identity: !column.identity,
-                            defaultValue: column.identity ? column.defaultValue : '',
+                            identity: !identityActive,
+                            defaultValue: identityActive ? column.defaultValue : '',
                           })
                         }
                       >
@@ -292,7 +301,7 @@ const ColumnsTab: React.FC<TabProps> = ({ model, table, catalog, change, updateT
                   </td>
                   <td className="px-1">
                     <input
-                      disabled={column.identity}
+                      disabled={identityActive}
                       title={editorTexts.defaultHint}
                       value={column.defaultValue ?? ''}
                       list={defaultListId(column.id)}

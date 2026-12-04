@@ -1,17 +1,18 @@
 import toast from 'react-hot-toast';
-import { useLynxModelerStore } from '../../LynxModelerStore';
-import { useGeneralConfigsStore } from '../../../settings/store/GeneralConfigsStore';
 import { useAuth } from '../../../../contexts/AuthContext';
+import { useLynxModelerStore } from '../../LynxModelerStore';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from '../../../i18n/useTranslation';
-import { foreignKeyWindow, relationWindow, tableWindow } from '../../functions/EditorWindows';
-import { tableKey } from '../../../shared/diagram/functions/DiagramLayout';
+import { removeRelation } from '../../functions/ModelEditing';
 import { errorMessage } from '../../../shared/functions/ErrorMessage';
 import { LynxModelerServices } from '../../services/LynxModelerServices';
+import { tableKey } from '../../../shared/diagram/functions/DiagramLayout';
 import DiagramCanvas from '../../../shared/diagram/components/DiagramCanvas';
 import type { DiagramNode } from '../../../shared/diagram/functions/DiagramLayout';
+import { useGeneralConfigsStore } from '../../../settings/store/GeneralConfigsStore';
 import type { ContextMenuItem } from '../../../shared/components/menus/AccentContextMenu';
 import type { LynxModel, ModelTable } from '../../../../interfaces/LynxModelerInterfaces';
+import { foreignKeyWindow, relationWindow, tableWindow } from '../../functions/EditorWindows';
 import type {
   DiagramNote,
   DiagramPoint,
@@ -19,9 +20,9 @@ import type {
 } from '../../../../interfaces/DiagramInterfaces';
 import {
   tableKeyOf,
+  updateRelation,
   canvasPositions,
   tablesToDiagram,
-  updateRelation,
   canvasLayoutToModel,
   modelToCanvasLayout,
 } from '../../functions/ModelDiagram';
@@ -35,18 +36,18 @@ interface ModelDiagramViewProps {
   selectedTableId: string | null;
   onCreateTable: (point: DiagramPoint) => void;
   onSelectTable: (tableId: string | null) => void;
-  canvasMenuItems: (point: DiagramPoint) => ContextMenuItem[];
   tableMenuItems: (table: ModelTable) => ContextMenuItem[];
+  canvasMenuItems: (point: DiagramPoint) => ContextMenuItem[];
   relationMenuItems: (table: ModelTable, foreignKeyName: string) => ContextMenuItem[];
 }
 
 const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
   model,
   sessionId,
-  selectedTableId,
   onSelectTable,
   onCreateTable,
   tableMenuItems,
+  selectedTableId,
   canvasMenuItems,
   relationMenuItems,
 }) => {
@@ -100,6 +101,17 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
       const table = tableByKey.get(tableKey(relation.sourceSchema, relation.sourceTable));
       if (table)
         useLynxModelerStore.getState().openWindow(foreignKeyWindow(table.id, relation.name));
+    },
+    [tableByKey]
+  );
+
+  const handleEdgeDelete = useCallback(
+    (relation: DiagramRelation) => {
+      const table = tableByKey.get(tableKey(relation.sourceSchema, relation.sourceTable));
+      if (!table) return;
+      useLynxModelerStore
+        .getState()
+        .applyChange((current) => removeRelation(current, table.id, relation.name));
     },
     [tableByKey]
   );
@@ -225,6 +237,7 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
       linkSourceKey={linkSource ? tableKeyOf(linkSource) : null}
       onLinkCancel={handleLinkCancel}
       onLinkTarget={handleLinkTarget}
+      onEdgeDelete={handleEdgeDelete}
       onEdgeDoubleClick={handleEdgeDoubleClick}
       onOpenTable={handleOpen}
       onExportSvg={exportSvg}

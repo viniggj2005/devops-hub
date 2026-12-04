@@ -18,6 +18,7 @@ export function buildCodeEditorTheme(colors: SqlEditorColors, fontSize: number) 
     { tag: tags.typeName, color: colors.type },
     { tag: tags.string, color: colors.string },
     { tag: tags.operator, color: colors.operator },
+    { tag: tags.propertyName, color: colors.function },
     { tag: tags.standard(tags.name), color: colors.function },
     { tag: [tags.number, tags.bool, tags.null], color: colors.number },
     { tag: [tags.name, tags.special(tags.string), tags.special(tags.name)], color: colors.identifier },

@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
+import JsonCodeEditor from './JsonCodeEditor';
 import { Copy, TextSearch } from 'lucide-react';
-import { Modal } from '../../../../shared/components/modals/Modal';
 import { useTranslation } from '../../../../i18n/useTranslation';
+import { Modal } from '../../../../shared/components/modals/Modal';
 import { copyToClipboard } from '../../../../shared/functions/clipboard';
+import { isJsonType, prettyJson } from '../../../functions/JsonHighlight';
 import { ModalButton } from '../../../../shared/components/modals/ModalButton';
 import type { QueryCell, QueryColumn } from '../../../../../interfaces/TalpadbInterfaces';
 
@@ -16,17 +18,12 @@ const CellViewerModal: React.FC<CellViewerModalProps> = ({ cell, onClose }) => {
   const commonTexts = dictionary.talpadb.common;
   const formatted = useMemo(() => {
     if (!cell || cell.value === null) return null;
-    if (cell.column.dataType === 'json' || cell.column.dataType === 'jsonb') {
-      try {
-        return JSON.stringify(JSON.parse(cell.value), null, 2);
-      } catch {
-        return cell.value;
-      }
-    }
-    return cell.value;
+    return isJsonType(cell.column.dataType) ? prettyJson(cell.value) : cell.value;
   }, [cell]);
 
   if (!cell) return null;
+
+  const jsonColumn = isJsonType(cell.column.dataType);
 
   return (
     <Modal
@@ -69,9 +66,13 @@ const CellViewerModal: React.FC<CellViewerModalProps> = ({ cell, onClose }) => {
               {commonTexts.copy}
             </button>
           </div>
-          <pre className="max-h-[55vh] overflow-auto rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 p-4 text-xs font-mono whitespace-pre-wrap break-all text-gray-800 dark:text-zinc-200">
-            {formatted}
-          </pre>
+          {jsonColumn ? (
+            <JsonCodeEditor readOnly value={formatted} className="h-[55vh]" />
+          ) : (
+            <pre className="max-h-[55vh] overflow-auto rounded-xl bg-gray-50 dark:bg-black/30 border border-gray-200 dark:border-white/10 p-4 text-xs font-mono whitespace-pre-wrap break-all text-gray-800 dark:text-zinc-200">
+              {formatted}
+            </pre>
+          )}
         </div>
       )}
     </Modal>

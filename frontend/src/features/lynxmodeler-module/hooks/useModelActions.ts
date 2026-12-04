@@ -2,14 +2,11 @@ import toast from 'react-hot-toast';
 import { useCallback, useMemo } from 'react';
 import { useUnsavedGuard } from './useUnsavedGuard';
 import { useAuth } from '../../../contexts/AuthContext';
-import { useLynxModelerStore } from '../LynxModelerStore';
 import { useTranslation } from '../../i18n/useTranslation';
 import { errorMessage } from '../../shared/functions/ErrorMessage';
-import type {
-  ModelFile,
-  LynxDialect,
-  DatabaseTarget,
-} from '../../../interfaces/LynxModelerInterfaces';
+import { openModelFileInNewWindow } from '../functions/ModelHandoff';
+import { useLynxModelerStore, type PendingModelFile } from '../LynxModelerStore';
+import type { LynxDialect, DatabaseTarget } from '../../../interfaces/LynxModelerInterfaces';
 
 export const useModelActions = () => {
   const { token } = useAuth();
@@ -62,13 +59,15 @@ export const useModelActions = () => {
             useLynxModelerStore.getState().importPgModeler(token ?? '')
           )
         ),
-      openModelFile: (file: ModelFile) =>
+      openModelFile: (file: PendingModelFile) =>
         guard(() =>
           runWithToast(
             file.kind === 'dbm' ? workspaceTexts.importFailed : workspaceTexts.openFailed,
             () => useLynxModelerStore.getState().openModelFile(token ?? '', file)
           )
         ),
+      openInNewWindow: (file: PendingModelFile) =>
+        runWithToast(workspaceTexts.openFailed, () => openModelFileInNewWindow(file)),
       importFromDatabase: (target: DatabaseTarget) =>
         guard(() =>
           runWithToast(workspaceTexts.importFailed, async () => {

@@ -152,17 +152,18 @@ const VariableInput: React.FC<VariableInputProps> = ({
   );
 
   const variableClass = (name: string) => {
+    const chipBaseClass = 'rounded px-0.5 -mx-0.5 ring-1 ring-inset';
     const info = describeVariable(name, variables, requests, masked, responsesByItemId);
     if (info.status === 'dynamic') {
-      return 'rounded px-0.5 bg-sky-500/15 text-sky-600 dark:text-sky-300 ring-1 ring-inset ring-sky-500/30';
+      return `${chipBaseClass} bg-sky-500/15 text-sky-600 dark:text-sky-300 ring-sky-500/30`;
     }
     if (info.status === 'response') {
-      return 'rounded px-0.5 bg-violet-500/15 text-violet-700 dark:text-violet-300 ring-1 ring-inset ring-violet-500/30';
+      return `${chipBaseClass} bg-violet-500/15 text-violet-700 dark:text-violet-300 ring-violet-500/30`;
     }
     if (info.status === 'defined') {
-      return 'rounded px-0.5 bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/30';
+      return `${chipBaseClass} bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-amber-500/30`;
     }
-    return 'rounded px-0.5 bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-1 ring-inset ring-rose-500/30 underline decoration-wavy decoration-rose-500/70';
+    return `${chipBaseClass} bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-rose-500/30 underline decoration-wavy decoration-rose-500/70`;
   };
 
   const showInspector =

@@ -1,9 +1,11 @@
+import '../functions/ModelHandoff';
 import toast from 'react-hot-toast';
 import React, { useEffect } from 'react';
 import LynxModelerNavbar from './LynxModelerNavbar';
+import { formatMessage } from '../../i18n/Languages';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useLynxModelerStore } from '../LynxModelerStore';
-import { formatMessage } from '../../i18n/Languages';
+import { useModelActions } from '../hooks/useModelActions';
 import LynxModelerHomePage from '../home/LynxModelerHomePage';
 import { currentDictionary } from '../../i18n/TranslateError';
 import ModelWorkspacePage from '../workspace/ModelWorkspacePage';
@@ -11,7 +13,15 @@ import { errorMessage } from '../../shared/functions/ErrorMessage';
 
 const LynxModelerModuleWrapper: React.FC = () => {
   const { token } = useAuth();
+  const actions = useModelActions();
   const view = useLynxModelerStore((state) => state.view);
+  const pendingFile = useLynxModelerStore((state) => state.pendingFile);
+
+  useEffect(() => {
+    if (!token || !pendingFile) return;
+    useLynxModelerStore.getState().queueFile(null);
+    actions.openModelFile(pendingFile);
+  }, [token, pendingFile, actions]);
 
   useEffect(() => {
     if (!token) return;

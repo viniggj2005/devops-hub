@@ -24,6 +24,7 @@ import {
   RefreshCw,
   DatabaseZap,
   TriangleAlert,
+  SquareArrowOutUpRight,
 } from 'lucide-react';
 
 const cardClass =
@@ -105,6 +106,21 @@ const LynxModelerHomePage: React.FC = () => {
 
   const createModel = (name: string, dialect: LynxDialect, folder: string | null) =>
     folder ? actions.createModelInFolder(name, dialect, folder) : actions.newModel(name, dialect);
+
+  const newWindowButton = (openInNewWindow: () => void) => (
+    <button
+      title={dictionary.app.tabs.openInNewWindow}
+      aria-label={dictionary.app.tabs.openInNewWindow}
+      onClick={(event) => {
+        event.stopPropagation();
+        openInNewWindow();
+      }}
+      onKeyDown={(event) => event.stopPropagation()}
+      className="p-1 rounded-md text-gray-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-indigo-600 dark:hover:text-indigo-300 hover:bg-indigo-500/10 transition-all"
+    >
+      <SquareArrowOutUpRight className="w-3.5 h-3.5" />
+    </button>
+  );
 
   const actionCards = [
     { icon: FilePlus2, label: homeTexts.newModel, onClick: () => openCreation(null) },
@@ -211,15 +227,20 @@ const LynxModelerHomePage: React.FC = () => {
               ) : (
                 <div className="p-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                   {folder.files.map((file) => (
-                    <button
+                    <div
                       key={file.path}
-                      disabled={file.invalid}
-                      onClick={() => actions.openModelFile(file)}
+                      role="button"
                       title={file.path}
+                      aria-disabled={file.invalid}
+                      tabIndex={file.invalid ? -1 : 0}
+                      onClick={() => !file.invalid && actions.openModelFile(file)}
+                      onKeyDown={(event) =>
+                        event.key === 'Enter' && !file.invalid && actions.openModelFile(file)
+                      }
                       className={`${cardClass} ${
                         file.invalid
                           ? 'border-dashed border-gray-200 dark:border-white/10 opacity-60 cursor-not-allowed'
-                          : 'border-gray-200 dark:border-white/5 hover:border-indigo-500/50'
+                          : 'cursor-pointer border-gray-200 dark:border-white/5 hover:border-indigo-500/50'
                       }`}
                     >
                       <div className="flex items-start gap-2">
@@ -249,13 +270,14 @@ const LynxModelerHomePage: React.FC = () => {
                               ? folderTexts.pgModelerFile
                               : formatMessage(folderTexts.tables, { count: file.tables })}
                         </span>
-                        <span>
+                        <span className="flex items-center gap-1">
                           {formatMessage(folderTexts.modifiedAt, {
                             date: dateFormatter.format(new Date(file.modifiedAt)),
                           })}
+                          {!file.invalid && newWindowButton(() => actions.openInNewWindow(file))}
                         </span>
                       </div>
-                    </button>
+                    </div>
                   ))}
                 </div>
               )}
@@ -318,13 +340,17 @@ const LynxModelerHomePage: React.FC = () => {
                       <TriangleAlert className="w-3.5 h-3.5" /> {homeTexts.missingFile}
                     </span>
                   )}
-                  <button
-                    title={homeTexts.removeRecent}
-                    onClick={(event) => removeRecent(event, recent)}
-                    className="p-1 rounded-md text-gray-400 opacity-0 group-hover:opacity-100 hover:text-rose-500 hover:bg-rose-500/10 transition-all"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <span className="flex items-center gap-0.5">
+                    {recent.exists &&
+                      newWindowButton(() => actions.openInNewWindow({ kind: 'lynx', path: recent.path }))}
+                    <button
+                      title={homeTexts.removeRecent}
+                      onClick={(event) => removeRecent(event, recent)}
+                      className="p-1 rounded-md text-gray-400 opacity-0 group-hover:opacity-100 hover:text-rose-500 hover:bg-rose-500/10 transition-all"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
                 </div>
               </div>
             ))}

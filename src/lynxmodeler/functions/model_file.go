@@ -166,6 +166,9 @@ func NormalizeModel(model *lynxmodelerDtos.ModelDto) {
 			if findUserType(model.Types, column.DataType) != nil {
 				column.Length, column.Scale = nil, nil
 			}
+			if column.Identity && !supportsIdentity(model.Dialect, *column) {
+				column.Identity = false
+			}
 		}
 	}
 	for typeIndex := range model.Types {

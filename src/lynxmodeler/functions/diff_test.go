@@ -219,6 +219,50 @@ func TestGenerateDdlSerialIdentityUsesBaseType(test *testing.T) {
 	}
 }
 
+func TestGenerateDdlDropsIdentityFromUuidColumn(test *testing.T) {
+	model := lynxmodelerDtos.ModelDto{
+		Name:    "analises",
+		Dialect: lynxmodelerDtos.DialectPostgres,
+		Tables: []lynxmodelerDtos.TableDto{{
+			ID: "notifications", Name: "notifications", Schema: "analises",
+			Columns: []lynxmodelerDtos.ColumnDto{
+				{ID: "n1", Name: "id", DataType: "uuid", NotNull: true, Identity: true, DefaultValue: "gen_random_uuid()"},
+			},
+		}},
+	}
+	sql, err := GenerateDdl(model)
+	if err != nil {
+		test.Fatal(err)
+	}
+	expectFragments(test, sql, []string{"id uuid DEFAULT gen_random_uuid() NOT NULL"})
+	if strings.Contains(sql, "IDENTITY") {
+		test.Errorf("uuid column must not be generated as identity\n%s", sql)
+	}
+}
+
+func TestDiffDropsIdentityBeforeChangingTypeToUuid(test *testing.T) {
+	table := func(dataType string, identity bool) lynxmodelerDtos.TableDto {
+		return lynxmodelerDtos.TableDto{
+			ID: "notifications", Name: "notifications", Schema: "analises",
+			Columns: []lynxmodelerDtos.ColumnDto{{ID: "n1", Name: "id", DataType: dataType, NotNull: true, Identity: identity}},
+		}
+	}
+	base := lynxmodelerDtos.ModelDto{Name: "analises", Dialect: lynxmodelerDtos.DialectPostgres, Tables: []lynxmodelerDtos.TableDto{table("bigint", true)}}
+	current := lynxmodelerDtos.ModelDto{Name: "analises", Dialect: lynxmodelerDtos.DialectPostgres, Tables: []lynxmodelerDtos.TableDto{table("uuid", true)}}
+	result, err := DiffModels(base, current)
+	if err != nil {
+		test.Fatal(err)
+	}
+	dropPosition := strings.Index(result.Sql, "DROP IDENTITY")
+	typePosition := strings.Index(result.Sql, "TYPE uuid")
+	if dropPosition < 0 || typePosition < 0 || dropPosition > typePosition {
+		test.Errorf("identity must be dropped before the type change\n%s", result.Sql)
+	}
+	if strings.Contains(result.Sql, "ADD GENERATED") {
+		test.Errorf("uuid column must not receive identity\n%s", result.Sql)
+	}
+}
+
 func TestNormalizeModelDropsInvalidAnchors(test *testing.T) {
 	offset := 0.5
 	model := lynxmodelerDtos.ModelDto{

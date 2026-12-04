@@ -3,8 +3,8 @@ import { useTableActions } from './useTableActions';
 import { useLynxModelerStore } from '../LynxModelerStore';
 import { useTranslation } from '../../i18n/useTranslation';
 import { schemaNamesOf } from '../functions/SchemaEditing';
+import { removeRelation } from '../functions/ModelEditing';
 import { supportedTypeKinds } from '../functions/TypeEditing';
-import { removeForeignKey } from '../functions/ModelEditing';
 import type { DiagramPoint } from '../../../interfaces/DiagramInterfaces';
 import type { ContextMenuItem } from '../../shared/components/menus/AccentContextMenu';
 import type {
@@ -33,8 +33,8 @@ import {
   Unlink,
   FileDiff,
   GitMerge,
-  FolderTree,
   AppWindow,
+  FolderTree,
   DatabaseBackup,
 } from 'lucide-react';
 
@@ -190,7 +190,7 @@ export const useWorkspaceMenus = (onShowDdl: () => void) => {
           label: menuTexts.deleteRelation,
           danger: true,
           onClick: () =>
-            applyChange((current) => removeForeignKey(current, table.id, foreignKeyName)),
+            applyChange((current) => removeRelation(current, table.id, foreignKeyName)),
         },
       ];
     },

@@ -365,3 +365,31 @@ export const removeForeignKey = (
     foreignKeys: table.foreignKeys.filter((foreignKey) => foreignKey.name !== foreignKeyName),
   });
 };
+
+export const removeRelation = (
+  model: LynxModel,
+  tableId: string,
+  foreignKeyName: string
+): LynxModel => {
+  const table = model.tables.find((candidate) => candidate.id === tableId);
+  const removedForeignKey = table?.foreignKeys.find((foreignKey) => foreignKey.name === foreignKeyName);
+  if (!table || !removedForeignKey) return model;
+  const primaryKeyColumns = new Set(table.primaryKey?.columns ?? []);
+  const isStillNeeded = (columnName: string) =>
+    primaryKeyColumns.has(columnName) ||
+    model.tables.some((otherTable) =>
+      otherTable.foreignKeys.some((foreignKey) => {
+        if (otherTable.id === tableId && foreignKey.name === foreignKeyName) return false;
+        const usesColumn = otherTable.id === tableId && foreignKey.columns.includes(columnName);
+        const referencesColumn =
+          foreignKey.referencedTableId === tableId && foreignKey.referencedColumns.includes(columnName);
+        return usesColumn || referencesColumn;
+      })
+    );
+  return table.columns
+    .filter((column) => removedForeignKey.columns.includes(column.name) && !isStillNeeded(column.name))
+    .reduce(
+      (current, column) => removeColumn(current, tableId, column.id),
+      removeForeignKey(model, tableId, foreignKeyName)
+    );
+};

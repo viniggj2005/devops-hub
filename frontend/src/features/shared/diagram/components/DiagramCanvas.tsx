@@ -163,6 +163,7 @@ export interface DiagramCanvasProps {
   onLinkCancel?: () => void;
   onLinkTarget?: (node: DiagramNode) => void;
   onEdgeDoubleClick?: (relation: DiagramRelation) => void;
+  onEdgeDelete?: (relation: DiagramRelation) => void;
   onLayoutChange: (layout: SavedDiagramLayout) => void;
   canvasMenuItems?: (point: Point) => ContextMenuItem[];
   tableMenuItems?: (node: DiagramNode) => ContextMenuItem[];
@@ -229,6 +230,7 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   onLinkTarget,
   canvasMenuTitle,
   canvasMenuItems,
+  onEdgeDelete,
   onEdgeDoubleClick,
   onCanvasDoubleClick,
   notes = NO_NOTES,
@@ -475,6 +477,8 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     if (event.button !== 0) return;
     event.stopPropagation();
     setSelectedEdge(edgeKey);
+    setSelectedNoteId(null);
+    selectTable(null);
   };
 
   const handleWaypointMouseDown = (event: React.MouseEvent, edgeKey: string, index: number) => {
@@ -814,6 +818,20 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [selectedNoteId, editingNoteId]);
+
+  useEffect(() => {
+    if (!selectedEdge || !onEdgeDelete) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Delete' || isTypingTarget(event.target)) return;
+      const item = relationsByKeyRef.current[selectedEdge];
+      if (!item) return;
+      event.preventDefault();
+      setSelectedEdge(null);
+      onEdgeDelete(item.relation);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [selectedEdge, onEdgeDelete]);
 
   const toggleKeysOnly = () => {
     setKeysOnly((current) => !current);

@@ -6,3 +6,5 @@
 ### evite ficar deixando comentários nos códigos.
 
 ## Procure sempre organizar  variaveis, sempre que possivel, da que tem menos caracteres para que tem mais, tipo uma escadinha.
+
+## responda sempre em portugues
