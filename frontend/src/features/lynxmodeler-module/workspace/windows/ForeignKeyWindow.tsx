@@ -3,20 +3,20 @@ import type { WindowProps } from './WindowTypes';
 import ColumnPicker from '../editor/ColumnPicker';
 import React, { useEffect, useState } from 'react';
 import { ExternalLink, GitMerge } from 'lucide-react';
+import DeferrableSelect from '../editor/DeferrableSelect';
+import { tableWindow } from '../../functions/EditorWindows';
 import { useLynxModelerStore } from '../../LynxModelerStore';
 import { useTranslation } from '../../../i18n/useTranslation';
-import { tableWindow } from '../../functions/EditorWindows';
-import { removeForeignKey } from '../../functions/ModelEditing';
-import DeferrableSelect from '../editor/DeferrableSelect';
+import { removeRelation } from '../../functions/ModelEditing';
+import { useDiscardConfirm } from '../../hooks/useWindowDraft';
 import { deleteActions, updateActions } from '../editor/RelationsTab';
+import type { ModelTable } from '../../../../interfaces/LynxModelerInterfaces';
+import FloatingWindow from '../../../shared/components/windows/FloatingWindow';
 import {
   supportsMatch,
   supportsDeferrable,
   supportsConstraintComments,
 } from '../../functions/ConstraintSupport';
-import { useDiscardConfirm } from '../../hooks/useWindowDraft';
-import FloatingWindow from '../../../shared/components/windows/FloatingWindow';
-import type { ModelTable } from '../../../../interfaces/LynxModelerInterfaces';
 import {
   type ForeignKeyDraft,
   foreignKeyDraftOf,
@@ -38,9 +38,9 @@ const ForeignKeyWindow: React.FC<WindowProps<'foreignKey'>> = ({ editorWindow, i
   const relationTexts = dictionary.lynxmodeler.relation;
   const foreignKeyTexts = dictionary.lynxmodeler.foreignKey;
   const model = useLynxModelerStore((state) => state.model);
-  const { applyChange, openWindow, closeWindow, focusWindow } = useLynxModelerStore.getState();
   const { tableId, foreignKeyName, id: windowId } = editorWindow;
   const table = model?.tables.find((candidate) => candidate.id === tableId);
+  const { applyChange, openWindow, closeWindow, focusWindow } = useLynxModelerStore.getState();
   const foreignKey = table?.foreignKeys.find((candidate) => candidate.name === foreignKeyName);
   const [draft, setDraft] = useState<ForeignKeyDraft | null>(() =>
     table && foreignKey ? foreignKeyDraftOf(table, foreignKey) : null
@@ -104,7 +104,7 @@ const ForeignKeyWindow: React.FC<WindowProps<'foreignKey'>> = ({ editorWindow, i
   };
 
   const remove = () => {
-    applyChange((current) => removeForeignKey(current, tableId, foreignKeyName));
+    applyChange((current) => removeRelation(current, tableId, foreignKeyName));
     closeNow();
   };
 

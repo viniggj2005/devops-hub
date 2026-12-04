@@ -24,6 +24,15 @@ const directoryOf = (path: string) => path.replace(/[\\/][^\\/]*$/, '');
 const HISTORY_LIMIT = 100;
 const COALESCE_WINDOW_MS = 1200;
 
+export type PendingModelFile = Pick<ModelFile, 'kind' | 'path'>;
+
+export interface TransferredSession {
+  dirty: boolean;
+  model: LynxModel;
+  filePath: string | null;
+  savedModel: LynxModel | null;
+}
+
 interface LastChange {
   key: string;
   at: number;
@@ -47,6 +56,7 @@ interface LynxModelerState {
   lastChange: LastChange | null;
   selectedTableId: string | null;
   importIssues: ModelIssue[] | null;
+  pendingFile: PendingModelFile | null;
   typeCatalogs: Partial<Record<LynxDialect, DataTypeOption[]>>;
   undo: () => void;
   redo: () => void;
@@ -57,7 +67,9 @@ interface LynxModelerState {
   addFolder: (token: string) => Promise<boolean>;
   removeFolder: (token: string, folderId: number) => Promise<void>;
   locateFolder: (token: string, folderId: number) => Promise<boolean>;
-  openModelFile: (token: string, file: ModelFile) => Promise<void>;
+  openModelFile: (token: string, file: PendingModelFile) => Promise<void>;
+  queueFile: (file: PendingModelFile | null) => void;
+  adoptSession: (session: TransferredSession) => void;
   importFromDatabase: (token: string, target: DatabaseTarget) => Promise<void>;
   createModelInFolder: (
     token: string,
@@ -102,6 +114,7 @@ const initialState = {
   typeCatalogs: {},
   lastChange: null,
   importIssues: null,
+  pendingFile: null,
   selectedTableId: null,
   view: 'home' as LynxView,
 };
@@ -172,6 +185,11 @@ export const useLynxModelerStore = create<LynxModelerState>((set, get) => {
         .catch(() => undefined);
       return true;
     },
+
+    queueFile: (pendingFile) => set({ pendingFile }),
+
+    adoptSession: (session) =>
+      startSession(session.model, session.filePath, session.dirty, null, session.savedModel),
 
     openModelFile: async (token, file) => {
       if (file.kind === 'lynx') {

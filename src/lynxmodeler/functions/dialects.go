@@ -226,6 +226,30 @@ func (dialect *Dialect) FormatSizedType(dataType string, length *int, scale *int
 	return dialect.FormatType(lynxmodelerDtos.ColumnDto{DataType: dataType, Length: length, Scale: scale})
 }
 
+var identityBaseTypes = map[string]map[string]bool{
+	lynxmodelerDtos.DialectPostgres: {
+		"int": true, "int2": true, "int4": true, "int8": true, "serial": true, "bigint": true,
+		"integer": true, "smallint": true, "bigserial": true, "smallserial": true,
+	},
+	lynxmodelerDtos.DialectMysql: {
+		"int": true, "float": true, "bigint": true, "double": true,
+		"integer": true, "tinyint": true, "smallint": true, "mediumint": true,
+	},
+	lynxmodelerDtos.DialectOracle: {
+		"int": true, "float": true, "number": true, "decimal": true,
+		"integer": true, "numeric": true, "smallint": true,
+	},
+}
+
+func supportsIdentity(dialectName string, column lynxmodelerDtos.ColumnDto) bool {
+	baseTypes, knownDialect := identityBaseTypes[dialectName]
+	typeWords := strings.Fields(strings.ToLower(column.DataType))
+	if !knownDialect || len(typeWords) == 0 {
+		return true
+	}
+	return column.Dimensions == 0 && baseTypes[typeWords[0]]
+}
+
 func isSerialType(dataType string) bool {
 	_, isSerial := serialBaseTypes[strings.ToLower(strings.TrimSpace(dataType))]
 	return isSerial

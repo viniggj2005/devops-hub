@@ -2,27 +2,28 @@ import toast from 'react-hot-toast';
 import DdlPanel from './panels/DdlPanel';
 import IssuesPanel from './panels/IssuesPanel';
 import { useShallow } from 'zustand/react/shallow';
-import ImportReportModal from './modals/ImportReportModal';
-import WorkspaceWindows from './windows/WorkspaceWindows';
-import ModelDiagramView from './components/ModelDiagramView';
-import ConvertDialectModal, { conversionTargets } from './modals/ConvertDialectModal';
-import ImportDatabaseModal from '../home/components/ImportDatabaseModal';
+import { useAppStore } from '../../appFrame/AppStore';
 import { useAuth } from '../../../contexts/AuthContext';
-import { useLynxModelerStore } from '../LynxModelerStore';
 import { useModelIssues } from '../hooks/useModelIssues';
+import WorkspaceWindows from './windows/WorkspaceWindows';
+import { useLynxModelerStore } from '../LynxModelerStore';
+import ImportReportModal from './modals/ImportReportModal';
 import { useTranslation } from '../../i18n/useTranslation';
 import { useModelActions } from '../hooks/useModelActions';
 import { useTableActions } from '../hooks/useTableActions';
+import { typeReferenceOf } from '../functions/TypeEditing';
+import ModelDiagramView from './components/ModelDiagramView';
 import { useTabVisible } from '../../appFrame/TabVisibility';
 import { countBySeverity } from '../functions/IssueMessages';
 import { useWorkspaceMenus } from '../hooks/useWorkspaceMenus';
 import React, { useCallback, useEffect, useState } from 'react';
 import { typeListId, baseTypeListId } from './editor/EditorTypes';
 import { errorMessage } from '../../shared/functions/ErrorMessage';
-import { LynxModelerServices } from '../services/LynxModelerServices';
 import { primaryButton, toolButton } from '../components/FormStyles';
-import { typeReferenceOf } from '../functions/TypeEditing';
+import { LynxModelerServices } from '../services/LynxModelerServices';
+import ImportDatabaseModal from '../home/components/ImportDatabaseModal';
 import type { DiagramPoint } from '../../../interfaces/DiagramInterfaces';
+import ConvertDialectModal, { conversionTargets } from './modals/ConvertDialectModal';
 import type { LynxDialect, ConversionResult } from '../../../interfaces/LynxModelerInterfaces';
 import {
   diffWindow,
@@ -48,6 +49,7 @@ import {
   DatabaseZap,
   TriangleAlert,
   DatabaseBackup,
+  SquareArrowOutUpRight,
 } from 'lucide-react';
 
 type BottomPanel = 'ddl' | 'issues' | null;
@@ -61,13 +63,16 @@ const ModelWorkspacePage: React.FC = () => {
   const tabVisible = useTabVisible();
   const actions = useModelActions();
   const tableActions = useTableActions();
-  const { dictionary, formatMessage } = useTranslation();
-  const workspaceTexts = dictionary.lynxmodeler.workspace;
-  const dialectNames = dictionary.lynxmodeler.dialects;
   const [importing, setImporting] = useState(false);
+  const { dictionary, formatMessage } = useTranslation();
+  const dialectNames = dictionary.lynxmodeler.dialects;
+  const workspaceTexts = dictionary.lynxmodeler.workspace;
+  const detachTab = useAppStore((state) => state.detachTab);
+  const showDdl = useCallback(() => setBottomPanel('ddl'), []);
   const [bottomPanel, setBottomPanel] = useState<BottomPanel>(null);
   const [conversion, setConversion] = useState<ConversionResult | null>(null);
-  const showDdl = useCallback(() => setBottomPanel('ddl'), []);
+  const lynxTabId = useAppStore((state) => state.tabs.find((tab) => tab.type === 'lynxmodeler')?.id);
+  const canDetach = useAppStore((state) => Boolean(lynxTabId && state.canOpenInNewWindow(lynxTabId)));
   const menus = useWorkspaceMenus(showDdl);
   const { view, model, dirty, past, future, filePath, sessionId, typeCatalogs, selectedTableId } =
     useLynxModelerStore(
@@ -333,6 +338,16 @@ const ModelWorkspacePage: React.FC = () => {
           >
             <Code2 className="w-3.5 h-3.5" /> {workspaceTexts.ddl}
           </button>
+          {lynxTabId && canDetach && (
+            <button
+              className={toolButton}
+              onClick={() => detachTab(lynxTabId)}
+              title={dictionary.app.tabs.openInNewWindow}
+              aria-label={dictionary.app.tabs.openInNewWindow}
+            >
+              <SquareArrowOutUpRight className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button className={toolButton} onClick={actions.closeModel} title={workspaceTexts.close}>
             <X className="w-3.5 h-3.5" />
           </button>

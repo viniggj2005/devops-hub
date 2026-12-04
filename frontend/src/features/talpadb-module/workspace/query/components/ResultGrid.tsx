@@ -1,4 +1,6 @@
+import JsonCellText from './JsonCellText';
 import type { GridEditing } from '../hooks/useGridEdits';
+import { isJsonType } from '../../../functions/JsonHighlight';
 import { useTranslation } from '../../../../i18n/useTranslation';
 import { startDrag } from '../../../../shared/functions/DragFunctions';
 import { ArrowDown, ArrowUp, KeyRound, ListChecks } from 'lucide-react';
@@ -402,6 +404,7 @@ const ResultGrid = forwardRef<ResultGridHandle, ResultGridProps>(
                     const modified = editing?.isModified(rowRef, columnIndex) ?? false;
                     const text = cell === undefined ? 'DEFAULT' : displayCell(cell, column.dataType);
                     const muted = cell === null || cell === undefined;
+                    const visibleText = text.length > MAX_CELL_CHARS ? `${text.slice(0, MAX_CELL_CHARS)}…` : text;
                     return (
                       <td
                         key={columnIndex}
@@ -415,7 +418,7 @@ const ResultGrid = forwardRef<ResultGridHandle, ResultGridProps>(
                           modified ? 'bg-amber-500/15' : ''
                         } ${selected ? 'outline outline-2 -outline-offset-2 outline-cyan-500 bg-cyan-500/10' : ''}`}
                       >
-                        {text.length > MAX_CELL_CHARS ? `${text.slice(0, MAX_CELL_CHARS)}…` : text}
+                        {!muted && isJsonType(column.dataType) ? <JsonCellText text={visibleText} /> : visibleText}
                       </td>
                     );
                   })}

@@ -263,8 +263,8 @@ func ConvertModel(model lynxmodelerDtos.ModelDto, targetDialect string) (lynxmod
 	converters, defaultRules := rules.types, rules.defaults
 
 	converted := cloneModel(model)
-	converted.Dialect = targetDialect
 	NormalizeModel(&converted)
+	converted.Dialect = targetDialect
 
 	convertSchema := func(schema string) string {
 		if target == mysqlDialect {
