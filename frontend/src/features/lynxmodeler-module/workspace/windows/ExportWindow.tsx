@@ -1,19 +1,28 @@
 import toast from 'react-hot-toast';
-import type { WindowProps } from './WindowTypes';
 import IssueList from '../components/IssueList';
+import type { WindowProps } from './WindowTypes';
 import React, { useEffect, useRef, useState } from 'react';
-import ApplyResultPanel from '../components/ApplyResultPanel';
 import { useAuth } from '../../../../contexts/AuthContext';
-import { useLynxModelerStore } from '../../LynxModelerStore';
-import { useTranslation } from '../../../i18n/useTranslation';
 import { diffWindow } from '../../functions/EditorWindows';
+import { useLynxModelerStore } from '../../LynxModelerStore';
+import ApplyResultPanel from '../components/ApplyResultPanel';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { useDatabaseApply } from '../../hooks/useDatabaseApply';
-import { Play, Loader2, FileCode2, FileDown, TriangleAlert, DatabaseBackup } from 'lucide-react';
 import { errorMessage } from '../../../shared/functions/ErrorMessage';
 import { LynxModelerServices } from '../../services/LynxModelerServices';
 import DatabaseTargetPicker from '../../components/DatabaseTargetPicker';
+import { dataDictionaryLabels } from '../../functions/DataDictionaryLabels';
 import FloatingWindow from '../../../shared/components/windows/FloatingWindow';
 import { sectionTitle, primaryButton, secondaryButton } from '../../components/FormStyles';
+import {
+  Play,
+  Loader2,
+  BookOpen,
+  FileDown,
+  FileCode2,
+  TriangleAlert,
+  DatabaseBackup,
+} from 'lucide-react';
 import type {
   DdlResult,
   ApplyResult,
@@ -28,12 +37,13 @@ const fileFormats: { format: ModelExportFormat; icon: typeof FileDown }[] = [
   { format: 'lynx', icon: FileDown },
   { format: 'dbm', icon: FileDown },
   { format: 'sql', icon: FileCode2 },
+  { format: 'html', icon: BookOpen },
 ];
 
 const ExportWindow: React.FC<WindowProps<'export'>> = ({ editorWindow, initialRect }) => {
   const { token } = useAuth();
   const applyToDatabase = useDatabaseApply();
-  const { dictionary, formatMessage } = useTranslation();
+  const { language, dictionary, formatMessage } = useTranslation();
   const databaseTexts = dictionary.lynxmodeler.database;
   const editorRef = useRef<SqlEditorHandle>(null);
   const model = useLynxModelerStore((state) => state.model);
@@ -75,13 +85,21 @@ const ExportWindow: React.FC<WindowProps<'export'>> = ({ editorWindow, initialRe
     sql: databaseTexts.exportSql,
     dbm: databaseTexts.exportDbm,
     lynx: databaseTexts.exportLynx,
+    html: databaseTexts.exportHtml,
   };
 
   const exportFile = async (format: ModelExportFormat) => {
     if (!token) return;
     setExporting(format);
     try {
-      const path = await LynxModelerServices.exportModelFile(token, model, format);
+      const path =
+        format === 'html'
+          ? await LynxModelerServices.exportDataDictionary(
+              token,
+              model,
+              dataDictionaryLabels(dictionary, language, model.dialect)
+            )
+          : await LynxModelerServices.exportModelFile(token, model, format);
       if (path) toast.success(formatMessage(databaseTexts.fileExported, { path }));
     } catch (exportError) {
       toast.error(
