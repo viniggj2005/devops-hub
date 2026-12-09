@@ -24,6 +24,7 @@ var detachableModules = map[string]bool{
 	"docker":      true,
 	"vulpes":      true,
 	"octohub":     true,
+	"tools":       true,
 	"talpadb":     true,
 	"settings":    true,
 	"ferretshell": true,

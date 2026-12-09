@@ -12,7 +12,7 @@ import { useTabTransferTarget } from "./hooks/useTabTransferTarget";
 import { WindowControls, useWindowMaximise } from "./WindowControls";
 import { clearTabDropPreviewApi, previewTabDropApi } from "./services/WindowService";
 import ContextMenu, { ContextMenuEntry } from "../shared/components/menus/ContextMenu";
-import { X, Home, Terminal, Settings, AppWindow, SquareArrowOutUpRight } from "lucide-react";
+import { X, Home, Wrench, Terminal, Settings, AppWindow, SquareArrowOutUpRight } from "lucide-react";
 
 interface TabMenu {
   x: number;
@@ -73,6 +73,7 @@ export function AppFrame() {
         />
       );
     }
+    if (type === 'tools') return <Wrench className="w-4 h-4 text-gray-500" />;
     if (type === 'settings') return <Settings className="w-4 h-4 text-gray-500" />;
     if (type === 'ferretshell') return <Terminal className="w-4 h-4 text-purple-500" />;
     if (type === 'vulpes') return <VulpesModuleIcon className="w-4 h-4 text-amber-500" />;

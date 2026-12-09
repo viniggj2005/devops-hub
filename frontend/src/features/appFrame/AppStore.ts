@@ -10,7 +10,7 @@ import { captureModuleHandoff, releaseModuleHandoff } from './ModuleHandoff';
 import { detachedModule, isDetachableModule, isDetachedWindow } from './WindowContext';
 import { ScreenPoint, detachModuleApi, dropModuleApi, moveModuleToMainWindowApi } from './services/WindowService';
 
-export type ModuleType = 'home' | 'docker' | 'vulpes' | 'octohub' | 'talpadb' | 'settings' | 'ferretshell' | 'lynxmodeler';
+export type ModuleType = 'home' | 'tools' | 'docker' | 'vulpes' | 'octohub' | 'talpadb' | 'settings' | 'ferretshell' | 'lynxmodeler';
 
 export interface AppTab {
   id: string;

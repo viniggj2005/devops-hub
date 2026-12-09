@@ -1,4 +1,5 @@
 import { app } from './enUS/app';
+import { tools } from './enUS/tools';
 import { docker } from './enUS/docker';
 import { vulpes } from './enUS/vulpes';
 import { lynxmodeler } from './enUS/lynxmodeler';
@@ -19,6 +20,7 @@ export const enUS: Dictionary = {
   ferretShell,
   preferences,
   app,
+  tools,
   languages: {
     'pt-BR': 'Portuguese (Brazil)',
     'en-US': 'English',
