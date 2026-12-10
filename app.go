@@ -1,12 +1,12 @@
 package main
 
 import (
-	"os"
-	"sync"
 	"context"
-	"strings"
-	"path/filepath"
 	"encoding/base64"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
 
 	"github.com/blang/semver"
 
@@ -14,7 +14,7 @@ import (
 	"docker-manager-go/src/desktop"
 )
 
-var AppVersion = "1.0.0"
+var AppVersion = "1.0.31"
 
 const RepoSlug = "viniggj2005/devops-hub"
 const UpdateAvailableEvent = "app:update-available"
