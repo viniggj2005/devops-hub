@@ -40,6 +40,7 @@ export const app: Dictionary['app'] = {
     dragTooltip: '{title} — drag to another window or down to detach',
   },
   home: {
+    tools: 'Tools',
     settings: 'Settings',
     modulesTitle: 'Modules',
     openModule: 'Open module',
@@ -49,6 +50,7 @@ export const app: Dictionary['app'] = {
     footer: 'Devops Hub · Version {version}',
     noVisibleModules: 'No active module is visible on the home screen.',
     settingsDescription: 'Theme, language, panel layout, home modules and cloud backup.',
+    toolsDescription: 'Developer utilities: JSON formatter and JWT decoder.',
   },
   moduleStatus: {
     beta: 'Beta',

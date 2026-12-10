@@ -19,6 +19,7 @@ import type {
   DatabaseDiffResult,
   ModelExportFormat,
   DatabaseDiffOptions,
+  DataDictionaryLabels,
 } from '../../../interfaces/LynxModelerInterfaces';
 
 const toModelDto = (model: LynxModel) => lynxmodelerDtos.ModelDto.createFrom(model);
@@ -104,6 +105,15 @@ export const LynxModelerServices = {
     format: ModelExportFormat
   ): Promise<string> {
     return LynxModelerApi.ExportModelFile(token, toModelDto(model), format);
+  },
+
+  async exportDataDictionary(
+    token: string,
+    model: LynxModel,
+    labels: DataDictionaryLabels
+  ): Promise<string> {
+    const labelsDto = lynxmodelerDtos.DataDictionaryLabelsDto.createFrom(labels);
+    return LynxModelerApi.ExportDataDictionary(token, toModelDto(model), labelsDto);
   },
 
   async listRecentModels(token: string): Promise<RecentModel[]> {

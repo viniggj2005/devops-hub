@@ -38,6 +38,7 @@ export const app = {
     dragTooltip: '{title} — arraste para outra janela ou para baixo para destacar',
   },
   home: {
+    tools: 'Ferramentas',
     settings: 'Configurações',
     modulesTitle: 'Módulos',
     openModule: 'Acessar Módulo',
@@ -47,6 +48,7 @@ export const app = {
     footer: 'Devops Hub · Versão {version}',
     noVisibleModules: 'Nenhum módulo ativo está visível na tela inicial.',
     settingsDescription: 'Tema, idioma, layout dos painéis, módulos na Home e backup na nuvem.',
+    toolsDescription: 'Utilitários de desenvolvimento: formatador de JSON e decodificador de JWT.',
   },
   moduleStatus: {
     beta: 'Beta',

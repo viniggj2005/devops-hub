@@ -13,6 +13,7 @@ import { ComponentType, Suspense, lazy, memo, useEffect, useMemo, useState } fro
 import { applyOctohubColorVariables } from './features/settings/functions/OctohubColorVariables';
 import { generalConfigsChangedEvent, useGeneralConfigsStore } from './features/settings/store/GeneralConfigsStore';
 
+const ToolsPage = lazy(() => import('./pages/tools/ToolsPage'));
 const SettingsPage = lazy(() => import('./pages/settings/SettingsPage'));
 const VulpesModuleWrapper = lazy(() => import('./features/vulpes-module/components/VulpesModuleWrapper'));
 const DockerModuleWrapper = lazy(() => import('./features/docker-module/components/DockerModuleWrapper'));
@@ -25,6 +26,7 @@ const fullscreenSyncDelayMs = 150;
 
 const tabComponents: Record<ModuleType, ComponentType> = {
   home: MainHomePage,
+  tools: ToolsPage,
   settings: SettingsPage,
   vulpes: VulpesModuleWrapper,
   docker: DockerModuleWrapper,

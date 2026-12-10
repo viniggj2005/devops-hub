@@ -1,10 +1,11 @@
 import { app } from './ptBR/app';
+import { tools } from './ptBR/tools';
 import { vulpes } from './ptBR/vulpes';
-import { lynxmodeler } from './ptBR/lynxmodeler';
 import { docker } from './ptBR/docker';
 import { octohub } from './ptBR/octohub';
 import { diagram } from './ptBR/diagram';
 import { talpadb } from './ptBR/talpadb';
+import { lynxmodeler } from './ptBR/lynxmodeler';
 import { preferences } from './ptBR/preferences';
 import { ferretShell } from './ptBR/ferretShell';
 
@@ -18,6 +19,7 @@ export const ptBR = {
   ferretShell,
   preferences,
   app,
+  tools,
   languages: {
     'pt-BR': 'Português (Brasil)',
     'en-US': 'Inglês',

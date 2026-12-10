@@ -1,11 +1,12 @@
 import { app } from './esES/app';
+import { tools } from './esES/tools';
 import { vulpes } from './esES/vulpes';
-import { lynxmodeler } from './esES/lynxmodeler';
 import { docker } from './esES/docker';
 import { octohub } from './esES/octohub';
 import { diagram } from './esES/diagram';
 import { talpadb } from './esES/talpadb';
 import type { Dictionary } from '../Languages';
+import { lynxmodeler } from './esES/lynxmodeler';
 import { preferences } from './esES/preferences';
 import { ferretShell } from './esES/ferretShell';
 
@@ -19,6 +20,7 @@ export const esES: Dictionary = {
   ferretShell,
   preferences,
   app,
+  tools,
   languages: {
     'pt-BR': 'Portugués (Brasil)',
     'en-US': 'Inglés',

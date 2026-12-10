@@ -2,17 +2,17 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useAppStore } from '../features/appFrame/AppStore';
-import { ArrowUpRight, EyeOff, Settings } from 'lucide-react';
 import { useTranslation } from '../features/i18n/useTranslation';
 import { appModules } from '../features/shared/constants/AppModules';
+import { EyeOff, Wrench, Settings, ArrowUpRight } from 'lucide-react';
 import { useAppVersion } from '../features/shared/hooks/useAppVersion';
 import { useGeneralConfigsStore } from '../features/settings/store/GeneralConfigsStore';
 import { moduleIconBackground } from '../features/settings/functions/ModuleIconBackground';
 
 const statusBadgeClasses = {
     beta: 'bg-amber-400 text-amber-950',
-    active: 'bg-emerald-400 text-emerald-950',
     inactive: 'bg-zinc-200 text-zinc-700',
+    active: 'bg-emerald-400 text-emerald-950',
 };
 
 interface HomeCardProps {
@@ -20,10 +20,10 @@ interface HomeCardProps {
     hint?: string;
     color: string;
     disabled?: boolean;
-    description: string;
-    badge?: React.ReactNode;
-    icon: React.ReactNode;
     onOpen: () => void;
+    description: string;
+    icon: React.ReactNode;
+    badge?: React.ReactNode;
     iconStyle?: React.CSSProperties;
 }
 
@@ -69,6 +69,7 @@ const MainHomePage: React.FC = () => {
 
     const visibleModules = appModules.filter(module => modulesConfig[module.configName].showOnHome);
     const hasVisibleActiveModule = visibleModules.some(module => module.status !== 'inactive');
+    const openTools = () => openTab('tools');
     const openSettings = () => openTab('settings');
 
     return (
@@ -130,6 +131,15 @@ const MainHomePage: React.FC = () => {
                                 />
                             );
                         })}
+                        {configsLoaded && (
+                            <HomeCard
+                                onOpen={openTools}
+                                title={homeTexts.tools}
+                                color="from-slate-500 to-slate-700"
+                                description={homeTexts.toolsDescription}
+                                icon={<Wrench className="w-24 h-24 text-white" strokeWidth={1.5} />}
+                            />
+                        )}
                         {configsLoaded && (
                             <HomeCard
                                 onOpen={openSettings}

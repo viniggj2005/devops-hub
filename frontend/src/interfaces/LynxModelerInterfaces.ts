@@ -1,3 +1,4 @@
+import type { Dictionary } from '../features/i18n/Languages';
 import type {
   DiagramNote,
   DiagramPoint,
@@ -9,7 +10,12 @@ export type LynxView = 'home' | 'workspace';
 
 export type LynxDialect = 'mysql' | 'oracle' | 'postgres';
 
-export type ModelExportFormat = 'sql' | 'dbm' | 'lynx';
+export type ModelExportFormat = 'sql' | 'dbm' | 'lynx' | 'html';
+
+export type DataDictionaryLabels = Dictionary['lynxmodeler']['dataDictionary'] & {
+  language: string;
+  dialectName: string;
+};
 
 export type IssueSeverity = 'error' | 'warning';
 
