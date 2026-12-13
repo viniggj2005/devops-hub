@@ -50,7 +50,7 @@ const LynxModelerNavbar: React.FC = () => {
             {LYNXMODELER_MODULE.name}
           </span>
           <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[10px] font-extrabold uppercase tracking-wider shadow-sm">
-            {dictionary.app.moduleStatus.beta}
+            {dictionary.app.moduleStatus.active}
           </span>
         </button>
 

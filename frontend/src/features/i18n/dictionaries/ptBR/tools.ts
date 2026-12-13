@@ -3,7 +3,7 @@ export const tools = {
   description: 'Utilitários rápidos para o dia a dia de desenvolvimento.',
   sections: {
     jsonFormatter: 'JSON Formatter',
-    jwtDecoder: 'JWT Decoder',
+    jwtDecoder: 'JWT Decoder / Encoder',
   },
   common: {
     input: 'Entrada',
@@ -25,6 +25,7 @@ export const tools = {
   },
   jwt: {
     copy: 'Copiar',
+    mode: 'Modo',
     token: 'Token',
     header: 'Header',
     payload: 'Payload',
@@ -34,6 +35,35 @@ export const tools = {
     algorithm: 'Algoritmo: {algorithm}',
     placeholder: 'Cole seu JWT aqui (o prefixo "Bearer" é ignorado)…',
     emptyState: 'Cole um JWT para decodificar.',
+    modes: {
+      decode: 'Decodificar (Decode)',
+      encode: 'Codificar (Encode)',
+    },
+    encoder: {
+      signing: 'Assinatura do token',
+      algorithmLabel: 'Algoritmo',
+      privateKey: 'Chave privada',
+      generatedToken: 'Token gerado',
+      openInDecoder: 'Abrir no Decoder',
+      resetSample: 'Restaurar exemplo',
+      encoding: 'Assinando token…',
+      ready: 'JWT gerado com sucesso',
+      unsignedReady: 'JWT gerado sem assinatura (alg "none")',
+      unsignedHint: 'O algoritmo "none" gera um token sem assinatura. Nenhuma chave é necessária.',
+      secretPlaceholder: 'Segredo usado para assinar o token',
+      privateKeyPlaceholder: 'Cole a chave privada: PEM (PRIVATE KEY / PKCS#8) ou JWK privado',
+      keyStaysLocal: 'A assinatura é feita localmente. A chave não sai do aplicativo.',
+      errors: {
+        invalidHeader: 'O header precisa ser um objeto JSON válido.',
+        invalidPayload: 'O payload precisa ser um objeto JSON válido.',
+        missingKey: 'Informe o segredo ou a chave privada para assinar o token.',
+        publicKey: 'Use a chave privada, não a pública.',
+        invalidSecret: 'Segredo vazio ou Base64 inválido.',
+        invalidKey: 'Chave privada inválida ou incompatível com o algoritmo {algorithm}.',
+        unsupportedAlgorithm: 'O algoritmo {algorithm} não é suportado na assinatura.',
+        cryptoUnavailable: 'A assinatura de JWT não está disponível neste ambiente.',
+      },
+    },
     signatureCheck: {
       secret: 'Segredo',
       publicKey: 'Chave pública',

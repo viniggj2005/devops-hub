@@ -38,6 +38,7 @@ export const ptBR = {
     title: 'Configurações',
     description: 'Personalize a tela inicial, a aparência de cada módulo, o idioma e o backup na nuvem.',
     sections: {
+      vulpes: 'Vulpes',
       language: 'Idioma',
       cloudSync: 'Backup na nuvem',
       moduleTheme: 'Tema por módulo',

@@ -73,7 +73,7 @@ export const appModules: AppModuleDefinition[] = [
     color: VULPES_MODULE.gradient,
   },
   {
-    status: 'beta',
+    status: 'active',
     icon: '/lynx.png',
     id: 'lynxmodeler',
     accentFamily: 'indigo',

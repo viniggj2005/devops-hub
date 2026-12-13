@@ -39,6 +39,7 @@ export const esES: Dictionary = {
     title: 'Configuración',
     description: 'Personaliza la pantalla de inicio, la apariencia de cada módulo, el idioma y la copia de seguridad en la nube.',
     sections: {
+      vulpes: 'Vulpes',
       language: 'Idioma',
       cloudSync: 'Copia en la nube',
       moduleTheme: 'Tema por módulo',

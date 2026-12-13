@@ -15,6 +15,7 @@ const dropHighlight = (hint: DropHint | null, key: string) => {
 };
 
 const InlineRename: React.FC<{ initialName: string; onFinish: (name: string | null) => void }> = ({ initialName, onFinish }) => {
+  const tree = useSidebarTree();
   const [name, setName] = useState(initialName);
   const inputRef = useRef<HTMLInputElement>(null);
   const finishedRef = useRef(false);
@@ -31,6 +32,7 @@ const InlineRename: React.FC<{ initialName: string; onFinish: (name: string | nu
     <input
       ref={inputRef}
       value={name}
+      style={{ fontSize: tree.listMetrics.fontSize }}
       onClick={(event) => event.stopPropagation()}
       onChange={(event) => setName(event.target.value)}
       onBlur={() => finish(name)}
@@ -39,7 +41,7 @@ const InlineRename: React.FC<{ initialName: string; onFinish: (name: string | nu
         if (event.key === 'Enter') finish(name);
         if (event.key === 'Escape') finish(null);
       }}
-      className="flex-1 min-w-0 rounded bg-white dark:bg-zinc-950 border border-amber-500 px-1.5 py-0.5 text-xs text-gray-900 dark:text-white focus:outline-none"
+      className="flex-1 min-w-0 rounded bg-white dark:bg-zinc-950 border border-amber-500 px-1.5 py-0.5 text-gray-900 dark:text-white focus:outline-none"
     />
   );
 };
@@ -74,6 +76,7 @@ interface ItemNodeProps {
 const ItemNode: React.FC<ItemNodeProps> = ({ collection, item, depth, parentId, index, siblingCount }) => {
   const tree = useSidebarTree();
   const { dictionary } = useTranslation();
+  const { listMetrics } = tree;
   const sidebarTexts = dictionary.vulpes.sidebar;
   const key = itemKey(item.id);
   const isFolder = item.kind === 'folder';
@@ -83,6 +86,7 @@ const ItemNode: React.FC<ItemNodeProps> = ({ collection, item, depth, parentId, 
   const badge = requestBadge(item.request);
   const canMoveUp = index > 0;
   const canMoveDown = index < siblingCount - 1;
+  const iconStyle = { width: listMetrics.iconSize, height: listMetrics.iconSize };
 
   const resolveDropHint = (event: React.DragEvent<HTMLDivElement>): DropHint => {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -104,7 +108,7 @@ const ItemNode: React.FC<ItemNodeProps> = ({ collection, item, depth, parentId, 
   return (
     <>
       <div
-        style={indentFor(depth)}
+        style={{ ...indentFor(depth), height: listMetrics.itemHeight, fontSize: listMetrics.fontSize }}
         draggable={!tree.searching && !isRenaming}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = 'move';
@@ -119,7 +123,7 @@ const ItemNode: React.FC<ItemNodeProps> = ({ collection, item, depth, parentId, 
           event.preventDefault();
           tree.openMenu(event, target);
         }}
-        className={`group flex items-center gap-1.5 h-7 pr-1 mx-1 rounded-md text-xs cursor-pointer select-none ${
+        className={`group flex items-center gap-1.5 pr-1 mx-1 rounded-md cursor-pointer select-none ${
           tree.activeItemId === item.id
             ? 'bg-amber-500/10 text-amber-800 dark:text-amber-200'
             : 'text-gray-700 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-white/5'
@@ -127,15 +131,20 @@ const ItemNode: React.FC<ItemNodeProps> = ({ collection, item, depth, parentId, 
       >
         {isFolder ? (
           <>
-            <ChevronRight className={`w-3.5 h-3.5 flex-shrink-0 text-gray-400 transition-transform ${expanded ? 'rotate-90' : ''}`} />
+            <ChevronRight style={iconStyle} className={`flex-shrink-0 text-gray-400 transition-transform ${expanded ? 'rotate-90' : ''}`} />
             {expanded ? (
-              <FolderOpen className="w-3.5 h-3.5 flex-shrink-0 text-amber-500" />
+              <FolderOpen style={iconStyle} className="flex-shrink-0 text-amber-500" />
             ) : (
-              <Folder className="w-3.5 h-3.5 flex-shrink-0 text-amber-500" />
+              <Folder style={iconStyle} className="flex-shrink-0 text-amber-500" />
             )}
           </>
         ) : (
-          <span className={`w-11 flex-shrink-0 text-right text-[9px] font-extrabold tracking-wide ${badge.className}`}>{badge.label}</span>
+          <span
+            style={{ width: listMetrics.badgeWidth, fontSize: listMetrics.badgeFontSize }}
+            className={`flex-shrink-0 text-right font-extrabold tracking-wide ${badge.className}`}
+          >
+            {badge.label}
+          </span>
         )}
         {isRenaming ? (
           <InlineRename initialName={item.name} onFinish={(name) => tree.finishRename(target, name)} />
@@ -202,7 +211,14 @@ const ItemNode: React.FC<ItemNodeProps> = ({ collection, item, depth, parentId, 
           />
         ))}
       {expanded && item.children.length === 0 && (
-        <p style={indentFor(depth + 2)} className="h-6 flex items-center text-[11px] italic text-gray-400 dark:text-zinc-500">
+        <p
+          style={{
+            ...indentFor(depth + 2),
+            fontSize: listMetrics.emptyFontSize,
+            height: Math.max(22, listMetrics.itemHeight - 4),
+          }}
+          className="flex items-center italic text-gray-400 dark:text-zinc-500"
+        >
           {sidebarTexts.emptyFolder}
         </p>
       )}
@@ -213,18 +229,21 @@ const ItemNode: React.FC<ItemNodeProps> = ({ collection, item, depth, parentId, 
 export const CollectionNode: React.FC<{ collection: Collection; search: string }> = ({ collection, search }) => {
   const tree = useSidebarTree();
   const { dictionary } = useTranslation();
+  const { listMetrics } = tree;
   const key = collectionKey(collection.id);
   const isRenaming = tree.renamingKey === key;
   const items = tree.searching && !collection.name.toLowerCase().includes(search.trim().toLowerCase()) ? filterTree(collection.items, search) : collection.items;
   const expanded = tree.isExpanded(key) || (tree.searching && items.length > 0);
   const target: TreeTarget = { collection, item: null };
   const hint: DropHint = { key, index: -1, parentId: '', collectionId: collection.id, position: 'into' };
+  const iconStyle = { width: listMetrics.iconSize, height: listMetrics.iconSize };
 
   if (tree.searching && items.length === 0 && !collection.name.toLowerCase().includes(search.trim().toLowerCase())) return null;
 
   return (
     <div className="py-0.5">
       <div
+        style={{ height: listMetrics.collectionHeight, fontSize: listMetrics.fontSize }}
         onDragOver={(event) => tree.dragOver(event, hint)}
         onDrop={(event) => tree.drop(event, hint)}
         onClick={() => tree.toggle(key)}
@@ -232,20 +251,25 @@ export const CollectionNode: React.FC<{ collection: Collection; search: string }
           event.preventDefault();
           tree.openMenu(event, target);
         }}
-        className={`group flex items-center gap-1.5 h-8 pl-1.5 pr-1 mx-1 rounded-md text-xs font-semibold cursor-pointer select-none text-gray-800 dark:text-zinc-100 hover:bg-gray-100 dark:hover:bg-white/5 ${dropHighlight(
+        className={`group flex items-center gap-1.5 pl-1.5 pr-1 mx-1 rounded-md font-semibold cursor-pointer select-none text-gray-800 dark:text-zinc-100 hover:bg-gray-100 dark:hover:bg-white/5 ${dropHighlight(
           tree.dropHint,
           key
         )}`}
       >
-        <ChevronRight className={`w-3.5 h-3.5 flex-shrink-0 text-gray-400 transition-transform ${expanded ? 'rotate-90' : ''}`} />
-        <Library className="w-3.5 h-3.5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+        <ChevronRight style={iconStyle} className={`flex-shrink-0 text-gray-400 transition-transform ${expanded ? 'rotate-90' : ''}`} />
+        <Library style={iconStyle} className="flex-shrink-0 text-amber-600 dark:text-amber-400" />
         {isRenaming ? (
           <InlineRename initialName={collection.name} onFinish={(name) => tree.finishRename(target, name)} />
         ) : (
           <span className="flex-1 min-w-0 truncate">{collection.name}</span>
         )}
         {!isRenaming && (
-          <span className="text-[10px] font-normal text-gray-400 dark:text-zinc-500 group-hover:hidden">{countRequests(collection.items)}</span>
+          <span
+            style={{ fontSize: listMetrics.countFontSize }}
+            className="font-normal text-gray-400 dark:text-zinc-500 group-hover:hidden"
+          >
+            {countRequests(collection.items)}
+          </span>
         )}
         {!isRenaming && (
           <div className="flex items-center gap-0.5 flex-shrink-0">
@@ -277,7 +301,12 @@ export const CollectionNode: React.FC<{ collection: Collection; search: string }
           />
         ))}
       {expanded && collection.items.length === 0 && (
-        <p className="pl-9 h-6 flex items-center text-[11px] italic text-gray-400 dark:text-zinc-500">{dictionary.vulpes.sidebar.emptyCollection}</p>
+        <p
+          style={{ fontSize: listMetrics.emptyFontSize, height: Math.max(22, listMetrics.itemHeight - 4) }}
+          className="pl-9 flex items-center italic text-gray-400 dark:text-zinc-500"
+        >
+          {dictionary.vulpes.sidebar.emptyCollection}
+        </p>
       )}
     </div>
   );

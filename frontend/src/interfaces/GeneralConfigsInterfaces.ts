@@ -27,9 +27,16 @@ export type PanelLayoutModule = 'vulpes' | 'talpadb';
 
 export type PanelLayouts = Record<PanelLayoutModule, PanelLayout>;
 
+export interface VulpesSettingsConfig {
+  listFontSize: number;
+  focusOpenCollection: boolean;
+}
+
+export type GeneralConfigModule = ConfigurableModule | 'tools';
+
 export interface SaveGeneralConfigPayload {
   configType: ConfigType;
-  moduleName: ConfigurableModule;
+  moduleName: GeneralConfigModule;
   config: Record<string, unknown>;
 }
 

@@ -39,6 +39,7 @@ export const enUS: Dictionary = {
     title: 'Settings',
     description: 'Customize the home screen, each module\'s appearance, the language and the cloud backup.',
     sections: {
+      vulpes: 'Vulpes',
       language: 'Language',
       cloudSync: 'Cloud backup',
       moduleTheme: 'Theme per module',
