@@ -68,8 +68,8 @@ func main() {
 	repositoryHandler := octohub.NewRepositoryHandler(database.DataBase, sessionManager, gitHandler)
 
 	desktopApplication := application.New(application.Options{
-		Name:        "Devops Hub",
-		Description: "Devops Hub Application",
+		Name:         "Devops Hub",
+		Description:  "Devops Hub Application",
 		MarshalError: appErrors.Marshal,
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -84,19 +84,19 @@ func main() {
 			application.NewService(sftpHandler),
 			application.NewService(authHandler),
 			application.NewService(userHandler),
+			application.NewService(vulpesClient),
 			application.NewService(localTerminal),
 			application.NewService(branchHandler),
 			application.NewService(commitHandler),
 			application.NewService(talpadbClient),
-			application.NewService(vulpesClient),
+			application.NewService(vulpesHandler),
 			application.NewService(windowHandler),
-			application.NewService(cloudSyncHandler),
 			application.NewService(octohubHandler),
 			application.NewService(talpadbHandler),
-			application.NewService(vulpesHandler),
+			application.NewService(cloudSyncHandler),
 			application.NewService(localFileHandler),
-			application.NewService(lynxmodelerHandler),
 			application.NewService(repositoryHandler),
+			application.NewService(lynxmodelerHandler),
 			application.NewService(generalConfigsHandler),
 		},
 	})

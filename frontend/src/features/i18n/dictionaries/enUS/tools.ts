@@ -3,7 +3,7 @@ export const tools = {
   description: 'Quick utilities for everyday development work.',
   sections: {
     jsonFormatter: 'JSON Formatter',
-    jwtDecoder: 'JWT Decoder',
+    jwtDecoder: 'JWT Decoder / Encoder',
   },
   common: {
     input: 'Input',
@@ -25,6 +25,7 @@ export const tools = {
   },
   jwt: {
     copy: 'Copy',
+    mode: 'Mode',
     token: 'Token',
     header: 'Header',
     payload: 'Payload',
@@ -34,6 +35,35 @@ export const tools = {
     algorithm: 'Algorithm: {algorithm}',
     placeholder: 'Paste your JWT here (the "Bearer" prefix is ignored)…',
     emptyState: 'Paste a JWT to decode it.',
+    modes: {
+      decode: 'Decode',
+      encode: 'Encode',
+    },
+    encoder: {
+      signing: 'Token signing',
+      algorithmLabel: 'Algorithm',
+      privateKey: 'Private key',
+      generatedToken: 'Generated token',
+      openInDecoder: 'Open in Decoder',
+      resetSample: 'Reset sample',
+      encoding: 'Signing token…',
+      ready: 'JWT generated successfully',
+      unsignedReady: 'Unsigned JWT generated (alg "none")',
+      unsignedHint: 'The "none" algorithm produces an unsigned token. No key is required.',
+      secretPlaceholder: 'Secret used to sign the token',
+      privateKeyPlaceholder: 'Paste the private key: PEM (PRIVATE KEY / PKCS#8) or private JWK',
+      keyStaysLocal: 'Signing runs locally. The key never leaves the app.',
+      errors: {
+        invalidHeader: 'The header must be a valid JSON object.',
+        invalidPayload: 'The payload must be a valid JSON object.',
+        missingKey: 'Provide the secret or private key to sign the token.',
+        publicKey: 'Use the private key, not the public one.',
+        invalidSecret: 'Empty secret or invalid Base64.',
+        invalidKey: 'Invalid private key or not compatible with the {algorithm} algorithm.',
+        unsupportedAlgorithm: 'The {algorithm} algorithm is not supported for signing.',
+        cryptoUnavailable: 'JWT signing is not available in this environment.',
+      },
+    },
     signatureCheck: {
       secret: 'Secret',
       publicKey: 'Public key',

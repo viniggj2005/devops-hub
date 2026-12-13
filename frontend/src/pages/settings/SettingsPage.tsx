@@ -4,7 +4,9 @@ import React, { useEffect, useState } from 'react';
 import type { Dictionary } from '../../features/i18n/Languages';
 import { useTranslation } from '../../features/i18n/useTranslation';
 import { useAppVersion } from '../../features/shared/hooks/useAppVersion';
+import { VulpesModuleIcon } from '../../features/vulpes-module/moduleInfo';
 import { errorMessage } from '../../features/shared/functions/ErrorMessage';
+import VulpesSettings from '../../features/settings/components/VulpesSettings';
 import LanguageSettings from '../../features/settings/components/LanguageSettings';
 import CloudSyncSettings from '../../features/settings/components/CloudSyncSettings';
 import ModuleThemeSettings from '../../features/settings/components/ModuleThemeSettings';
@@ -13,31 +15,27 @@ import PanelLayoutSettings from '../../features/settings/components/PanelLayoutS
 import ThemeProfilesSettings from '../../features/settings/components/ThemeProfilesSettings';
 import TerminalThemeSettings from '../../features/settings/components/TerminalThemeSettings';
 import OctohubColorsSettings from '../../features/settings/components/OctohubColorsSettings';
-import LynxModelerColorsSettings from '../../features/settings/components/LynxModelerColorsSettings';
 import SqlEditorThemeSettings from '../../features/settings/components/SqlEditorThemeSettings';
-import {
-  CheckForUpdates,
-  GetAvailableUpdate,
-  ApplyAvailableUpdate,
-} from '../../../bindings/docker-manager-go/app';
+import LynxModelerColorsSettings from '../../features/settings/components/LynxModelerColorsSettings';
+import { CheckForUpdates, GetAvailableUpdate, ApplyAvailableUpdate } from '../../../bindings/docker-manager-go/app';
 import {
   Cloud,
   Palette,
+  Network,
   Columns2,
   Database,
   Download,
-  Network,
   Languages,
   GitBranch,
   RefreshCw,
   LayoutGrid,
-  LucideIcon,
   SwatchBook,
   CheckCircle2,
   SquareTerminal,
 } from 'lucide-react';
 
 type SettingsSection =
+  | 'vulpes'
   | 'language'
   | 'cloud-sync'
   | 'home-modules'
@@ -46,35 +44,39 @@ type SettingsSection =
   | 'theme-profiles'
   | 'terminal-theme'
   | 'octohub-colors'
-  | 'lynxmodeler-colors'
-  | 'sql-editor-theme';
+  | 'sql-editor-theme'
+  | 'lynxmodeler-colors';
+
+type SectionIconComponent = React.ComponentType<{ className?: string }>;
 
 type SectionLabelKey = keyof Dictionary['settings']['sections'];
 
-const sections: { id: SettingsSection; labelKey: SectionLabelKey; icon: LucideIcon }[] = [
-  { id: 'module-theme', labelKey: 'moduleTheme', icon: Palette },
-  { id: 'home-modules', labelKey: 'homeModules', icon: LayoutGrid },
-  { id: 'theme-profiles', labelKey: 'themeProfiles', icon: SwatchBook },
-  { id: 'octohub-colors', labelKey: 'octohubColors', icon: GitBranch },
-  { id: 'sql-editor-theme', labelKey: 'sqlEditorTheme', icon: Database },
-  { id: 'lynxmodeler-colors', labelKey: 'lynxModelerColors', icon: Network },
-  { id: 'terminal-theme', labelKey: 'terminalTheme', icon: SquareTerminal },
-  { id: 'panel-layout', labelKey: 'panelLayout', icon: Columns2 },
-  { id: 'language', labelKey: 'language', icon: Languages },
+const sections: { id: SettingsSection; labelKey: SectionLabelKey; icon: SectionIconComponent }[] = [
   { id: 'cloud-sync', labelKey: 'cloudSync', icon: Cloud },
+  { id: 'language', labelKey: 'language', icon: Languages },
+  { id: 'vulpes', labelKey: 'vulpes', icon: VulpesModuleIcon },
+  { id: 'module-theme', labelKey: 'moduleTheme', icon: Palette },
+  { id: 'panel-layout', labelKey: 'panelLayout', icon: Columns2 },
+  { id: 'home-modules', labelKey: 'homeModules', icon: LayoutGrid },
+  { id: 'octohub-colors', labelKey: 'octohubColors', icon: GitBranch },
+  { id: 'theme-profiles', labelKey: 'themeProfiles', icon: SwatchBook },
+  { id: 'sql-editor-theme', labelKey: 'sqlEditorTheme', icon: Database },
+  { id: 'terminal-theme', labelKey: 'terminalTheme', icon: SquareTerminal },
+  { id: 'lynxmodeler-colors', labelKey: 'lynxModelerColors', icon: Network },
 ];
 
 const sectionContent: Record<SettingsSection, React.ReactNode> = {
+  'vulpes': <VulpesSettings />,
   'language': <LanguageSettings />,
   'cloud-sync': <CloudSyncSettings />,
   'module-theme': <ModuleThemeSettings />,
+  'panel-layout': <PanelLayoutSettings />,
   'home-modules': <HomeModulesSettings />,
   'theme-profiles': <ThemeProfilesSettings />,
   'terminal-theme': <TerminalThemeSettings />,
-  'panel-layout': <PanelLayoutSettings />,
   'octohub-colors': <OctohubColorsSettings />,
-  'lynxmodeler-colors': <LynxModelerColorsSettings />,
   'sql-editor-theme': <SqlEditorThemeSettings />,
+  'lynxmodeler-colors': <LynxModelerColorsSettings />,
 };
 
 const UPDATE_AVAILABLE_EVENT = 'app:update-available';
@@ -91,12 +93,12 @@ const SettingsPage: React.FC = () => {
 
   useEffect(() => {
     GetAvailableUpdate()
-      .then((version) => {
+      .then((version: any) => {
         if (version) setAvailableVersion(version);
       })
       .catch(() => undefined);
 
-    return Events.On(UPDATE_AVAILABLE_EVENT, ({ data: version }) => {
+    return Events.On(UPDATE_AVAILABLE_EVENT, ({ data: version }: { data: any }) => {
       if (version) setAvailableVersion(String(version));
     });
   }, []);

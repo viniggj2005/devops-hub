@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import type { Collection, CollectionItem } from '../../../../interfaces/VulpesInterfaces';
+import type { VulpesListMetrics } from '../../../settings/constants/VulpesSettingsDefaults';
 
 export interface TreeTarget {
   collection: Collection;
@@ -27,6 +28,7 @@ export interface SidebarTreeContextValue {
   dropHint: DropHint | null;
   renamingKey: string | null;
   activeItemId: string | null;
+  listMetrics: VulpesListMetrics;
   toggle: (key: string) => void;
   isExpanded: (key: string) => boolean;
   beginDrag: (payload: DragPayload) => void;

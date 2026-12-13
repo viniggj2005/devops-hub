@@ -3,7 +3,7 @@ export const tools = {
   description: 'Utilidades rápidas para el día a día de desarrollo.',
   sections: {
     jsonFormatter: 'JSON Formatter',
-    jwtDecoder: 'JWT Decoder',
+    jwtDecoder: 'JWT Decoder / Encoder',
   },
   common: {
     input: 'Entrada',
@@ -25,6 +25,7 @@ export const tools = {
   },
   jwt: {
     copy: 'Copiar',
+    mode: 'Modo',
     token: 'Token',
     header: 'Header',
     payload: 'Payload',
@@ -34,6 +35,35 @@ export const tools = {
     algorithm: 'Algoritmo: {algorithm}',
     placeholder: 'Pega tu JWT aquí (el prefijo "Bearer" se ignora)…',
     emptyState: 'Pega un JWT para decodificarlo.',
+    modes: {
+      decode: 'Decodificar (Decode)',
+      encode: 'Codificar (Encode)',
+    },
+    encoder: {
+      signing: 'Firma del token',
+      algorithmLabel: 'Algoritmo',
+      privateKey: 'Clave privada',
+      generatedToken: 'Token generado',
+      openInDecoder: 'Abrir en Decoder',
+      resetSample: 'Restaurar ejemplo',
+      encoding: 'Firmando token…',
+      ready: 'JWT generado correctamente',
+      unsignedReady: 'JWT generado sin firma (alg "none")',
+      unsignedHint: 'El algoritmo "none" genera un token sin firma. No se requiere clave.',
+      secretPlaceholder: 'Secreto usado para firmar el token',
+      privateKeyPlaceholder: 'Pega la clave privada: PEM (PRIVATE KEY / PKCS#8) o JWK privado',
+      keyStaysLocal: 'La firma se hace localmente. La clave no sale de la aplicación.',
+      errors: {
+        invalidHeader: 'El header debe ser un objeto JSON válido.',
+        invalidPayload: 'El payload debe ser un objeto JSON válido.',
+        missingKey: 'Introduce el secreto o la clave privada para firmar el token.',
+        publicKey: 'Usa la clave privada, no la pública.',
+        invalidSecret: 'Secreto vacío o Base64 inválido.',
+        invalidKey: 'Clave privada inválida o incompatible con el algoritmo {algorithm}.',
+        unsupportedAlgorithm: 'El algoritmo {algorithm} no es compatible con la firma.',
+        cryptoUnavailable: 'La firma de JWT no está disponible en este entorno.',
+      },
+    },
     signatureCheck: {
       secret: 'Secreto',
       publicKey: 'Clave pública',

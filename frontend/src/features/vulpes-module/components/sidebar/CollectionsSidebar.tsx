@@ -1,14 +1,16 @@
 import { CollectionNode } from './TreeNodes';
 import ImportModal from '../modals/ImportModal';
-import { useTranslation } from '../../../i18n/useTranslation';
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from '../../../i18n/useTranslation';
 import { isRequestTab, useVulpesStore } from '../../VulpesStore';
 import { collectionActions } from '../../actions/CollectionActions';
 import CollectionSettingsModal from '../modals/CollectionSettingsModal';
 import { PROTOCOLS, protocolLabels } from '../../functions/RequestDefaults';
 import { containsItem, findItemPosition } from '../../functions/CollectionTree';
 import { useConfirmToast } from '../../../shared/components/toasts/ConfirmToast';
+import { useGeneralConfigsStore } from '../../../settings/store/GeneralConfigsStore';
 import { announceExport, exportFormats, runWithToast } from '../../actions/ActionHelpers';
+import { buildVulpesListMetrics } from '../../../settings/constants/VulpesSettingsDefaults';
 import ContextMenu, { ContextMenuEntry } from '../../../shared/components/menus/ContextMenu';
 import { itemKey, DropHint, TreeTarget, DragPayload, collectionKey, SidebarTreeContext, SidebarTreeContextValue } from './SidebarTreeContext';
 import {
@@ -30,6 +32,8 @@ import {
 } from 'lucide-react';
 
 const expandedStorageKey = 'vulpes-expanded-nodes';
+
+const isCollectionNodeKey = (key: string) => key.startsWith('collection:');
 
 const readExpanded = () => {
   try {
@@ -59,6 +63,9 @@ const CollectionsSidebar: React.FC<{ onCollapse: () => void }> = ({ onCollapse }
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
   const [settingsTarget, setSettingsTarget] = useState<TreeTarget | null>(null);
   const collections = useVulpesStore((state) => state.collections);
+  const vulpesSettings = useGeneralConfigsStore((state) => state.vulpesSettings);
+  const { focusOpenCollection } = vulpesSettings;
+  const listMetrics = useMemo(() => buildVulpesListMetrics(vulpesSettings.listFontSize), [vulpesSettings.listFontSize]);
   const activeItemId = useVulpesStore((state) => {
     const activeTab = state.tabs.find((tab) => tab.id === state.activeTabId);
     return isRequestTab(activeTab) ? activeTab.itemId : null;
@@ -72,7 +79,17 @@ const CollectionsSidebar: React.FC<{ onCollapse: () => void }> = ({ onCollapse }
     }
   }, [expanded]);
 
-  const expand = (...keys: string[]) => setExpanded((current) => new Set([...current, ...keys]));
+  const expand = (...keys: string[]) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (focusOpenCollection && keys.some(isCollectionNodeKey)) {
+        for (const existingKey of next) {
+          if (isCollectionNodeKey(existingKey)) next.delete(existingKey);
+        }
+      }
+      keys.forEach((key) => next.add(key));
+      return next;
+    });
 
   const parentKeyOf = (target: TreeTarget) => (target.item ? itemKey(target.item.id) : collectionKey(target.collection.id));
 
@@ -115,16 +132,30 @@ const CollectionsSidebar: React.FC<{ onCollapse: () => void }> = ({ onCollapse }
     );
   };
 
+  const focusedCollection = focusOpenCollection
+    ? collections.find((collection) => expanded.has(collectionKey(collection.id))) ?? null
+    : null;
+  const visibleCollections = focusedCollection ? [focusedCollection] : collections;
+
   const treeContext = useMemo<SidebarTreeContextValue>(
     () => ({
       dropHint,
       renamingKey,
+      listMetrics,
       activeItemId,
       searching: search.trim().length > 0,
       isExpanded: (key) => expanded.has(key),
       toggle: (key) =>
         setExpanded((current) => {
           const next = new Set(current);
+          if (focusOpenCollection && isCollectionNodeKey(key)) {
+            const wasOpen = next.has(key);
+            for (const existingKey of next) {
+              if (isCollectionNodeKey(existingKey)) next.delete(existingKey);
+            }
+            if (!wasOpen) next.add(key);
+            return next;
+          }
           if (next.has(key)) next.delete(key);
           else next.add(key);
           return next;
@@ -175,7 +206,7 @@ const CollectionsSidebar: React.FC<{ onCollapse: () => void }> = ({ onCollapse }
         else runWithToast(() => collectionActions.updateCollection(target.collection, { name: trimmed }));
       },
     }),
-    [dropHint, renamingKey, activeItemId, search, expanded, dragging]
+    [dropHint, renamingKey, listMetrics, activeItemId, search, expanded, dragging, focusOpenCollection]
   );
 
   const menuEntries = ({ collection, item }: TreeTarget): ContextMenuEntry[] => {
@@ -306,7 +337,7 @@ const CollectionsSidebar: React.FC<{ onCollapse: () => void }> = ({ onCollapse }
               </div>
             </div>
           )}
-          {collections.map((collection) => (
+          {visibleCollections.map((collection) => (
             <CollectionNode key={collection.id} collection={collection} search={search} />
           ))}
         </div>

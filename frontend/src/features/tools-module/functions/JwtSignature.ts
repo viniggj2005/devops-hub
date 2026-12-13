@@ -1,4 +1,25 @@
+import { bytesToBase64Url } from './JwtTools';
+
 export type JwtKeyFamily = 'hmac' | 'asymmetric';
+
+export const jwtEncodeAlgorithms = [
+  'HS256',
+  'HS384',
+  'HS512',
+  'RS256',
+  'RS384',
+  'RS512',
+  'PS256',
+  'PS384',
+  'PS512',
+  'ES256',
+  'ES384',
+  'ES512',
+  'EdDSA',
+  'none',
+] as const;
+
+export type JwtEncodeAlgorithm = (typeof jwtEncodeAlgorithms)[number];
 
 export type SignatureErrorCode =
   | 'privateKey'
@@ -9,16 +30,35 @@ export type SignatureErrorCode =
   | 'cryptoUnavailable'
   | 'unsupportedAlgorithm';
 
+export type SignErrorCode =
+  | 'publicKey'
+  | 'invalidKey'
+  | 'missingKey'
+  | 'invalidSecret'
+  | 'cryptoUnavailable'
+  | 'unsupportedAlgorithm';
+
 export type SignatureVerification =
   | { state: 'valid' }
   | { state: 'invalid' }
   | { state: 'error'; code: SignatureErrorCode };
+
+export type JwtSignResult =
+  | { ok: true; token: string; signature: string }
+  | { ok: false; code: SignErrorCode };
 
 export interface SignatureVerificationRequest {
   keyText: string;
   signature: string;
   signingInput: string;
   keyId: string | null;
+  secretIsBase64: boolean;
+  algorithm: string | null;
+}
+
+export interface JwtSignRequest {
+  keyText: string;
+  signingInput: string;
   secretIsBase64: boolean;
   algorithm: string | null;
 }
@@ -74,6 +114,12 @@ const algorithmSpecs = buildAlgorithmSpecs();
 
 class KeyImportFailure extends Error {
   constructor(readonly code: SignatureErrorCode) {
+    super(code);
+  }
+}
+
+class SigningKeyFailure extends Error {
+  constructor(readonly code: SignErrorCode) {
     super(code);
   }
 }
@@ -171,6 +217,48 @@ const importVerificationKey = async (request: SignatureVerificationRequest, spec
   }
 };
 
+const importSigningPemKey = (keyText: string, spec: AlgorithmSpec) => {
+  const pemMatch = keyText.match(pemPattern);
+  if (!pemMatch) throw new SigningKeyFailure('invalidKey');
+  const [, label, body] = pemMatch;
+  if (label.includes('PUBLIC') || label === 'CERTIFICATE') throw new SigningKeyFailure('publicKey');
+  if (label !== 'PRIVATE KEY') throw new SigningKeyFailure('invalidKey');
+  const derBytes = base64ToBytes(body);
+  if (!derBytes) throw new SigningKeyFailure('invalidKey');
+  return crypto.subtle.importKey('pkcs8', derBytes, spec.importParams, false, ['sign']);
+};
+
+const importSigningJsonWebKey = (keyText: string, spec: AlgorithmSpec) => {
+  let parsedKey: JsonWebKey;
+  try {
+    parsedKey = JSON.parse(keyText);
+  } catch {
+    throw new SigningKeyFailure('invalidKey');
+  }
+  if (!parsedKey || typeof parsedKey !== 'object') throw new SigningKeyFailure('invalidKey');
+  const { key_ops: _keyOperations, use: _keyUse, ...jsonWebKey } = parsedKey;
+  if (!('d' in jsonWebKey)) throw new SigningKeyFailure('publicKey');
+  return crypto.subtle.importKey('jwk', jsonWebKey, spec.importParams, false, ['sign']);
+};
+
+const importSigningSecret = (secret: string, secretIsBase64: boolean, spec: AlgorithmSpec) => {
+  const secretBytes = secretIsBase64 ? base64ToBytes(secret.trim()) : new TextEncoder().encode(secret);
+  if (!secretBytes || secretBytes.length === 0) throw new SigningKeyFailure('invalidSecret');
+  return crypto.subtle.importKey('raw', secretBytes, spec.importParams, false, ['sign']);
+};
+
+const importSigningKey = async (request: JwtSignRequest, spec: AlgorithmSpec): Promise<CryptoKey> => {
+  try {
+    if (spec.family === 'hmac') return await importSigningSecret(request.keyText, request.secretIsBase64, spec);
+    const keyText = request.keyText.trim();
+    if (keyText.startsWith('{')) return await importSigningJsonWebKey(keyText, spec);
+    return await importSigningPemKey(keyText, spec);
+  } catch (failure) {
+    if (failure instanceof SigningKeyFailure) throw failure;
+    throw new SigningKeyFailure(spec.family === 'hmac' ? 'invalidSecret' : 'invalidKey');
+  }
+};
+
 export async function verifyJwtSignature(request: SignatureVerificationRequest): Promise<SignatureVerification> {
   if (request.algorithm === 'none') return { state: 'error', code: 'unsignedToken' };
   const spec = request.algorithm ? algorithmSpecs[request.algorithm] : undefined;
@@ -187,5 +275,25 @@ export async function verifyJwtSignature(request: SignatureVerificationRequest):
     return verified ? { state: 'valid' } : { state: 'invalid' };
   } catch (failure) {
     return { state: 'error', code: failure instanceof KeyImportFailure ? failure.code : 'invalidKey' };
+  }
+}
+
+export async function signJwtToken(request: JwtSignRequest): Promise<JwtSignResult> {
+  if (request.algorithm === 'none') {
+    return { ok: true, signature: '', token: `${request.signingInput}.` };
+  }
+  const spec = request.algorithm ? algorithmSpecs[request.algorithm] : undefined;
+  if (!spec) return { ok: false, code: 'unsupportedAlgorithm' };
+  if (!request.keyText.trim()) return { ok: false, code: 'missingKey' };
+  if (!globalThis.crypto?.subtle) return { ok: false, code: 'cryptoUnavailable' };
+
+  try {
+    const signingKey = await importSigningKey(request, spec);
+    const signingInputBytes = new TextEncoder().encode(request.signingInput);
+    const signatureBuffer = await crypto.subtle.sign(spec.verifyParams, signingKey, signingInputBytes);
+    const signature = bytesToBase64Url(new Uint8Array(signatureBuffer));
+    return { ok: true, signature, token: `${request.signingInput}.${signature}` };
+  } catch (failure) {
+    return { ok: false, code: failure instanceof SigningKeyFailure ? failure.code : 'invalidKey' };
   }
 }

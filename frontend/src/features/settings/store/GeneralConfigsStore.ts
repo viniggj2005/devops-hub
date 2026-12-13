@@ -3,15 +3,20 @@ import toast from 'react-hot-toast';
 import { Events } from '@wailsio/runtime';
 import { getToken } from '../../../contexts/AuthContext';
 import { isHexColor } from '../functions/CustomThemePalette';
+import { currentDictionary } from '../../i18n/TranslateError';
 import { windowInstanceId } from '../../appFrame/WindowContext';
 import { errorMessage } from '../../shared/functions/ErrorMessage';
-import { currentDictionary } from '../../i18n/TranslateError';
 import { readStoredGlobalTheme } from '../functions/StoredGlobalTheme';
 import { defaultOctohubColors } from '../constants/OctohubColorDefaults';
-import { defaultLynxModelerColorsConfig } from '../constants/LynxModelerColorDefaults';
 import { appModules, defaultCustomTheme } from '../../shared/constants/AppModules';
+import { defaultLynxModelerColorsConfig } from '../constants/LynxModelerColorDefaults';
 import { defaultTerminalTheme, terminalFontSizeRange } from '../constants/TerminalThemePresets';
 import { defaultSqlEditorTheme, sqlEditorFontSizeRange } from '../constants/SqlEditorThemePresets';
+import {
+  defaultVulpesSettings,
+  vulpesListFontSizeRange,
+  defaultVulpesListFontSize,
+} from '../constants/VulpesSettingsDefaults';
 import {
   saveThemeProfileApi,
   saveGeneralConfigApi,
@@ -23,16 +28,17 @@ import {
 import {
   ThemeBase,
   ConfigType,
+  PanelLayout,
   ThemeProfile,
   ModuleConfig,
+  PanelLayouts,
   OctohubColors,
   CustomThemeColors,
+  PanelLayoutModule,
   ConfigurableModule,
   ThemeProfileConfig,
-  PanelLayout,
-  PanelLayouts,
-  PanelLayoutModule,
   TerminalThemeConfig,
+  VulpesSettingsConfig,
   SqlEditorThemeConfig,
   ModuleThemePreference,
   LynxModelerColorsConfig,
@@ -47,18 +53,22 @@ interface GeneralConfigsState {
   reset: () => void;
   modules: ModulesConfig;
   load: () => Promise<void>;
+  showToolsOnHome: boolean;
+  panelLayouts: PanelLayouts;
   octohubColors: OctohubColors;
   themeProfiles: ThemeProfile[];
   terminalTheme: TerminalThemeConfig;
+  vulpesSettings: VulpesSettingsConfig;
   sqlEditorTheme: SqlEditorThemeConfig;
   lynxModelerColors: LynxModelerColorsConfig;
-  panelLayouts: PanelLayouts;
+  setShowToolsOnHome: (showOnHome: boolean) => Promise<void>;
   restoreDefaultThemes: () => Promise<ThemeBase | null>;
   deleteThemeProfile: (profile: ThemeProfile) => Promise<void>;
   applyThemeProfile: (profile: ThemeProfile) => Promise<boolean>;
   buildThemeSnapshot: (globalTheme: ThemeBase) => ThemeProfileConfig;
   setOctohubColors: (octohubColors: OctohubColors) => Promise<void>;
   setTerminalTheme: (terminalTheme: TerminalThemeConfig) => Promise<void>;
+  setVulpesSettings: (vulpesSettings: VulpesSettingsConfig) => Promise<void>;
   setSqlEditorTheme: (sqlEditorTheme: SqlEditorThemeConfig) => Promise<void>;
   setLynxModelerColors: (lynxModelerColors: LynxModelerColorsConfig) => Promise<void>;
   setPanelLayout: (moduleName: PanelLayoutModule, panelLayout: PanelLayout) => Promise<void>;
@@ -81,8 +91,39 @@ const defaultPanelLayouts = (): PanelLayouts => ({ vulpes: 'below', talpadb: 'be
 
 const parsePanelLayout = (value: unknown): PanelLayout => (value === 'beside' ? 'beside' : 'below');
 
-const userConfig = (moduleName: ConfigurableModule, showOnHome: boolean, panelLayouts: PanelLayouts) =>
-  isPanelLayoutModule(moduleName) ? { showOnHome, panelLayout: panelLayouts[moduleName] } : { showOnHome };
+const parseVulpesListFontSize = (value: unknown): number => {
+  const fontSize = Number(value);
+  const isValidFontSize =
+    Number.isInteger(fontSize) &&
+    fontSize >= vulpesListFontSizeRange.min &&
+    fontSize <= vulpesListFontSizeRange.max;
+  return isValidFontSize ? fontSize : defaultVulpesListFontSize;
+};
+
+const parseVulpesSettings = (values: Record<string, unknown>): VulpesSettingsConfig => ({
+  focusOpenCollection: values.focusOpenCollection === true,
+  listFontSize: parseVulpesListFontSize(values.listFontSize),
+});
+
+const userConfig = (
+  moduleName: ConfigurableModule,
+  showOnHome: boolean,
+  panelLayouts: PanelLayouts,
+  vulpesSettings: VulpesSettingsConfig,
+) => {
+  if (moduleName === 'vulpes') {
+    return {
+      showOnHome,
+      panelLayout: panelLayouts.vulpes,
+      listFontSize: vulpesSettings.listFontSize,
+      focusOpenCollection: vulpesSettings.focusOpenCollection,
+    };
+  }
+  if (isPanelLayoutModule(moduleName)) {
+    return { showOnHome, panelLayout: panelLayouts[moduleName] };
+  }
+  return { showOnHome };
+};
 
 export const generalConfigsChangedEvent = 'general-configs:changed';
 
@@ -259,11 +300,29 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
     const { showOnHome } = get().modules[moduleName];
     set({ panelLayouts });
     try {
-      const config = userConfig(moduleName, showOnHome, panelLayouts);
+      const config = userConfig(moduleName, showOnHome, panelLayouts, get().vulpesSettings);
       await saveGeneralConfigApi(getToken() ?? '', { moduleName, configType: 'user', config });
       notifyConfigsChanged();
     } catch (error) {
       set({ panelLayouts: previousLayouts });
+      showError(configErrors().saveConfig, error);
+    }
+  };
+
+  const saveVulpesSettings = async (vulpesSettings: VulpesSettingsConfig) => {
+    const previousSettings = get().vulpesSettings;
+    const nextSettings: VulpesSettingsConfig = {
+      focusOpenCollection: vulpesSettings.focusOpenCollection === true,
+      listFontSize: parseVulpesListFontSize(vulpesSettings.listFontSize),
+    };
+    const { showOnHome } = get().modules.vulpes;
+    set({ vulpesSettings: nextSettings });
+    try {
+      const config = userConfig('vulpes', showOnHome, get().panelLayouts, nextSettings);
+      await saveGeneralConfigApi(getToken() ?? '', { moduleName: 'vulpes', configType: 'user', config });
+      notifyConfigsChanged();
+    } catch (error) {
+      set({ vulpesSettings: previousSettings });
       showError(configErrors().saveConfig, error);
     }
   };
@@ -296,24 +355,28 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
   return {
     loaded: false,
     themeProfiles: [],
+    showToolsOnHome: true,
     modules: buildDefaultModules(),
+    panelLayouts: defaultPanelLayouts(),
     terminalTheme: defaultTerminalTheme(),
     sqlEditorTheme: defaultSqlEditorTheme(),
+    vulpesSettings: defaultVulpesSettings(),
     octohubColors: { ...defaultOctohubColors },
     lynxModelerColors: defaultLynxModelerColorsConfig(),
-    panelLayouts: defaultPanelLayouts(),
 
     buildThemeSnapshot,
 
     reset: () => set({
       loaded: false,
       themeProfiles: [],
+      showToolsOnHome: true,
       modules: buildDefaultModules(),
+      panelLayouts: defaultPanelLayouts(),
       terminalTheme: defaultTerminalTheme(),
       sqlEditorTheme: defaultSqlEditorTheme(),
+      vulpesSettings: defaultVulpesSettings(),
       octohubColors: { ...defaultOctohubColors },
       lynxModelerColors: defaultLynxModelerColorsConfig(),
-      panelLayouts: defaultPanelLayouts(),
     }),
 
     load: async () => {
@@ -326,12 +389,21 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
         ]);
         const themeProfiles = sortProfiles((savedProfiles ?? []).map(toThemeProfile));
         const modules = buildDefaultModules();
+        let showToolsOnHome = true;
         let terminalTheme = defaultTerminalTheme();
         let sqlEditorTheme = defaultSqlEditorTheme();
+        let vulpesSettings = defaultVulpesSettings();
         let octohubColors = { ...defaultOctohubColors };
         let lynxModelerColors = defaultLynxModelerColorsConfig();
         const panelLayouts = defaultPanelLayouts();
         for (const savedConfig of savedConfigs) {
+          if (savedConfig.moduleName === 'tools') {
+            const values = parseConfig(savedConfig.config);
+            if (savedConfig.configType === 'user' && typeof values.showOnHome === 'boolean') {
+              showToolsOnHome = values.showOnHome;
+            }
+            continue;
+          }
           const moduleName = savedConfig.moduleName as ConfigurableModule;
           if (!(moduleName in modules)) continue;
           const values = parseConfig(savedConfig.config);
@@ -340,6 +412,9 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
           }
           if (savedConfig.configType === 'user' && isPanelLayoutModule(moduleName)) {
             panelLayouts[moduleName] = parsePanelLayout(values.panelLayout ?? values.responseLayout);
+          }
+          if (savedConfig.configType === 'user' && moduleName === 'vulpes') {
+            vulpesSettings = parseVulpesSettings(values);
           }
           if (savedConfig.configType === 'theme') {
             if (isThemePreference(values.mode)) modules[moduleName].theme = values.mode;
@@ -360,12 +435,14 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
         }
         set({
           modules,
-          terminalTheme,
-          sqlEditorTheme,
-          octohubColors,
-          lynxModelerColors,
-          themeProfiles,
           panelLayouts,
+          terminalTheme,
+          themeProfiles,
+          octohubColors,
+          sqlEditorTheme,
+          vulpesSettings,
+          showToolsOnHome,
+          lynxModelerColors,
           loaded: true,
         });
       } catch (error) {
@@ -376,7 +453,23 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
 
     setShowOnHome: (moduleName, showOnHome) =>
       updateModule(moduleName, { showOnHome }, 'user', moduleConfig =>
-        userConfig(moduleName, moduleConfig.showOnHome, get().panelLayouts)),
+        userConfig(moduleName, moduleConfig.showOnHome, get().panelLayouts, get().vulpesSettings)),
+
+    setShowToolsOnHome: async showOnHome => {
+      const previousValue = get().showToolsOnHome;
+      set({ showToolsOnHome: showOnHome });
+      try {
+        await saveGeneralConfigApi(getToken() ?? '', {
+          moduleName: 'tools',
+          configType: 'user',
+          config: { showOnHome },
+        });
+        notifyConfigsChanged();
+      } catch (error) {
+        set({ showToolsOnHome: previousValue });
+        showError(configErrors().saveConfig, error);
+      }
+    },
 
     setModuleTheme: (moduleName, theme) =>
       updateModule(moduleName, { theme }, 'theme', themeConfig),
@@ -394,6 +487,8 @@ export const useGeneralConfigsStore = create<GeneralConfigsState>((set, get) => 
       saveModuleColors('lynxModelerColors', 'lynxmodeler', lynxModelerColors),
 
     setPanelLayout: savePanelLayout,
+
+    setVulpesSettings: saveVulpesSettings,
 
     createThemeProfile: async (name, globalTheme) => {
       try {

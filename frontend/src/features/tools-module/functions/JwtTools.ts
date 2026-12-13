@@ -119,3 +119,35 @@ export function formatRelativeTime(targetSeconds: number, nowSeconds: number, la
 
 export const formatClaimDate = (seconds: number, language: string) =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(seconds * 1000));
+
+const base64ChunkSize = 0x8000;
+
+export function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += base64ChunkSize) {
+    const chunk = bytes.subarray(offset, offset + base64ChunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export const encodeBase64Url = (text: string): string => bytesToBase64Url(new TextEncoder().encode(text));
+
+export type JwtJsonValidation = { valid: true; minified: string; parsed: JsonObject } | { valid: false };
+
+export function validateJwtJsonObject(text: string): JwtJsonValidation {
+  if (!text.trim()) return { valid: false };
+  const parsed = parseJson(text);
+  if (!parsed.valid || parsed.root.kind !== 'object') return { valid: false };
+  return {
+    valid: true,
+    parsed: JSON.parse(text) as JsonObject,
+    minified: serializeJson(parsed.root, { mode: 'minify', indent: '2', sortKeys: false }),
+  };
+}
+
+export function updateHeaderAlgorithm(headerText: string, algorithm: string): string {
+  const validated = validateJwtJsonObject(headerText);
+  if (!validated.valid) return headerText;
+  return JSON.stringify({ ...validated.parsed, alg: algorithm }, null, 2);
+}

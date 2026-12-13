@@ -65,10 +65,11 @@ const MainHomePage: React.FC = () => {
     const { dictionary, formatMessage } = useTranslation();
     const configsLoaded = useGeneralConfigsStore(state => state.loaded);
     const modulesConfig = useGeneralConfigsStore(state => state.modules);
+    const showToolsOnHome = useGeneralConfigsStore(state => state.showToolsOnHome);
     const homeTexts = dictionary.app.home;
 
     const visibleModules = appModules.filter(module => modulesConfig[module.configName].showOnHome);
-    const hasVisibleActiveModule = visibleModules.some(module => module.status !== 'inactive');
+    const hasVisibleActiveModule = visibleModules.some(module => module.status !== 'inactive') || showToolsOnHome;
     const openTools = () => openTab('tools');
     const openSettings = () => openTab('settings');
 
@@ -131,7 +132,7 @@ const MainHomePage: React.FC = () => {
                                 />
                             );
                         })}
-                        {configsLoaded && (
+                        {configsLoaded && showToolsOnHome && (
                             <HomeCard
                                 onOpen={openTools}
                                 title={homeTexts.tools}

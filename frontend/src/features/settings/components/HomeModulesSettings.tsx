@@ -1,5 +1,5 @@
 import React from 'react';
-import { EyeOff } from 'lucide-react';
+import { EyeOff, Wrench } from 'lucide-react';
 import SettingsModuleRow from './SettingsModuleRow';
 import { useTranslation } from '../../i18n/useTranslation';
 import { appModules } from '../../shared/constants/AppModules';
@@ -10,8 +10,11 @@ const HomeModulesSettings: React.FC = () => {
   const { dictionary, formatMessage } = useTranslation();
   const modules = useGeneralConfigsStore(state => state.modules);
   const setShowOnHome = useGeneralConfigsStore(state => state.setShowOnHome);
-  const allHidden = appModules.every(module => !modules[module.configName].showOnHome);
+  const showToolsOnHome = useGeneralConfigsStore(state => state.showToolsOnHome);
+  const setShowToolsOnHome = useGeneralConfigsStore(state => state.setShowToolsOnHome);
+  const homeTexts = dictionary.app.home;
   const homeModulesTexts = dictionary.settings.homeModules;
+  const allHidden = !showToolsOnHome && appModules.every(module => !modules[module.configName].showOnHome);
 
   return (
     <section className="space-y-6">
@@ -44,6 +47,19 @@ const HomeModulesSettings: React.FC = () => {
             />
           </SettingsModuleRow>
         ))}
+
+        <SettingsModuleRow
+          title={homeTexts.tools}
+          color="from-slate-500 to-slate-700"
+          description={homeTexts.toolsDescription}
+          icon={<Wrench className="w-8 h-8 text-white" strokeWidth={1.75} />}
+        >
+          <ToggleSwitch
+            checked={showToolsOnHome}
+            onChange={setShowToolsOnHome}
+            label={formatMessage(homeModulesTexts.showOnHome, { module: homeTexts.tools })}
+          />
+        </SettingsModuleRow>
       </div>
     </section>
   );
