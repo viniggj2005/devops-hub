@@ -21,18 +21,18 @@ func (configType ConfigType) IsValid() bool {
 type ModuleName string
 
 const (
-	Tools         ModuleName = "tools"
 	Vulpes        ModuleName = "vulpes"
 	OctoHub       ModuleName = "octohub"
-	TalpaDB       ModuleName = "talpadb"
 	FerretShell   ModuleName = "ferretshell"
-	LynxModeler   ModuleName = "lynxmodeler"
 	DockerManager ModuleName = "docker-manager"
+	TalpaDB       ModuleName = "talpadb"
+	LynxModeler   ModuleName = "lynxmodeler"
+	Tools         ModuleName = "tools"
 )
 
 func (module ModuleName) IsValid() bool {
 	switch module {
-	case Tools, Vulpes, OctoHub, FerretShell, DockerManager, TalpaDB, LynxModeler:
+	case Vulpes, OctoHub, FerretShell, DockerManager, TalpaDB, LynxModeler, Tools:
 		return true
 	}
 	return false
