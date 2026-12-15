@@ -48,7 +48,7 @@ const VariableInput: React.FC<VariableInputProps> = ({
   const sharedTextClass = `${paddingClass} font-mono whitespace-pre`;
 
   const tokens = useMemo(() => tokenizeVariables(value), [value]);
-  const resolved = useMemo(() => resolveText(value, variables), [value, variables]);
+  const resolved = useMemo(() => resolveText(value, variables, true), [value, variables]);
 
   const allSuggestions = useMemo(
     () => buildSuggestions(variables, requests, responsesByItemId),

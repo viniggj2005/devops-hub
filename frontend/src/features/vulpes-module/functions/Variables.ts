@@ -30,10 +30,14 @@ export const buildVariableMap = (collection?: Collection | null, environment?: E
   return variables;
 };
 
-export const resolveText = (text: string, variables: VariableMap) => {
+export const resolveText = (text: string, variables: VariableMap, hideSecrets = false) => {
   let resolved = text;
   for (let pass = 0; pass < maxResolutionPasses; pass++) {
-    const next = resolved.replace(variablePattern, (match, name: string) => variables.get(name.trim())?.value ?? match);
+    const next = resolved.replace(variablePattern, (match, name: string) => {
+      const variable = variables.get(name.trim());
+      if (!variable) return match;
+      return hideSecrets && variable.secret ? '••••••' : variable.value;
+    });
     if (next === resolved) break;
     resolved = next;
   }
