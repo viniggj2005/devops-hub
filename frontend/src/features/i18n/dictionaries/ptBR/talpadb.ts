@@ -284,6 +284,8 @@ export const talpadb = {
     confirmSaveHint: 'Confirmar e salvar query com variáveis',
     saveHint: 'Salvar query e variáveis dando apenas um nome',
     variablesHint: 'Abrir aba de variáveis temporárias ($1, $2, ...)',
+    variablesOn: 'Variáveis ativas: $1, $2... são substituídos antes de executar. Clique para enviar o SQL como está.',
+    variablesOff: 'Variáveis desativadas: o SQL é enviado como está ($1 permanece literal, ex.: em triggers). Clique para ativar.',
     runHint: 'Executar (F5 ou Ctrl+Enter). Com texto selecionado, executa só a seleção.',
     limitHint: 'Máximo de linhas exibidas por resultado (as demais são contadas, mas não carregadas)',
     analyzeHint: 'Executa e mede o plano real (Shift+F7) — atenção: a consulta é de fato executada',

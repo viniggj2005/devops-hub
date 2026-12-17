@@ -286,6 +286,8 @@ export const talpadb: Dictionary['talpadb'] = {
     confirmSaveHint: 'Confirmar y guardar consulta con variables',
     saveHint: 'Guardar consulta y variables dándole solo un nombre',
     variablesHint: 'Abrir pestaña de variables temporales ($1, $2, ...)',
+    variablesOn: 'Variables activas: $1, $2... se reemplazan antes de ejecutar. Clic para enviar el SQL tal cual.',
+    variablesOff: 'Variables desactivadas: el SQL se envía tal cual ($1 queda literal, p. ej. en triggers). Clic para activar.',
     runHint: 'Ejecutar (F5 o Ctrl+Enter). Con texto seleccionado, ejecuta solo la selección.',
     limitHint: 'Máximo de filas mostradas por resultado (las demás se cuentan, pero no se cargan)',
     analyzeHint: 'Ejecuta y mide el plan real (Shift+F7) — atención: la consulta se ejecuta de verdad',

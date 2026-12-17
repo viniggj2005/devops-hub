@@ -121,6 +121,9 @@ const QueryTab: React.FC<{ tab: WorkspaceTab; active: boolean }> = ({ tab, activ
     syncVariablesWithSql(tab.initialSql ?? '', tab.initialVariables ?? [])
   );
 
+  const [variablesEnabled, setVariablesEnabled] = useState(true);
+  const variablesEnabledRef = useRef(true);
+  variablesEnabledRef.current = variablesEnabled;
   const variablesRef = useRef<QueryVariable[]>(variables);
   variablesRef.current = variables;
 
@@ -238,7 +241,9 @@ const QueryTab: React.FC<{ tab: WorkspaceTab; active: boolean }> = ({ tab, activ
     }
 
     const activeVariables = overrideVariables ?? variablesRef.current;
-    const resolvedSqlText = interpolateSqlVariables(text, activeVariables);
+    const resolvedSqlText = variablesEnabledRef.current
+      ? interpolateSqlVariables(text, activeVariables)
+      : text;
     const { sql: statement, prefixLength } = buildExplainSql(engine, mode, resolvedSqlText);
     const offset = useSelection ? selection.from : 0;
     const markable = rerunText === undefined && resolvedSqlText === text;
@@ -532,6 +537,8 @@ const QueryTab: React.FC<{ tab: WorkspaceTab; active: boolean }> = ({ tab, activ
         onMaxRowsChange={setMaxRows}
         savingNamedQuery={savingQuery}
         variableCount={variables.length}
+        variablesEnabled={variablesEnabled}
+        onToggleVariables={() => setVariablesEnabled((enabled) => !enabled)}
         canAnalyze={info.supportsExplainAnalyze}
         savedQueriesCount={savedQueries.length}
         onSaveNamedQuery={handleSaveNamedQuery}

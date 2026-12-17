@@ -286,6 +286,8 @@ export const talpadb: Dictionary['talpadb'] = {
     confirmSaveHint: 'Confirm and save query with variables',
     saveHint: 'Save query and variables by just giving it a name',
     variablesHint: 'Open temporary variables tab ($1, $2, ...)',
+    variablesOn: 'Variables enabled: $1, $2... are replaced before running. Click to send the SQL as-is.',
+    variablesOff: 'Variables disabled: SQL is sent as-is ($1 stays literal, e.g. in triggers). Click to enable.',
     runHint: 'Run (F5 or Ctrl+Enter). With text selected, runs only the selection.',
     limitHint: 'Maximum rows shown per result (the rest are counted, but not loaded)',
     analyzeHint: 'Runs and measures the real plan (Shift+F7) — warning: the query is actually executed',
