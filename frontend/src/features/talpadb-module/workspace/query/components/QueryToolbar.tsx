@@ -13,6 +13,7 @@ import {
   ListTree,
   AlignLeft,
   FolderOpen,
+  Power,
 } from 'lucide-react';
 
 export const ROW_LIMITS = [100, 500, 1000, 5000, 10000, 50000];
@@ -22,6 +23,8 @@ interface QueryToolbarProps {
   maxRows: number;
   canAnalyze: boolean;
   variableCount: number;
+  variablesEnabled: boolean;
+  onToggleVariables: () => void;
   savedQueryName: string;
   txStatus: TxStatus | null;
   savingNamedQuery: boolean;
@@ -72,6 +75,8 @@ const QueryToolbar: React.FC<QueryToolbarProps> = ({
   canAnalyze,
   onOpenFile,
   variableCount,
+  variablesEnabled,
+  onToggleVariables,
   savedQueryName,
   onOpenVariables,
   onMaxRowsChange,
@@ -154,7 +159,7 @@ const QueryToolbar: React.FC<QueryToolbarProps> = ({
         onClick={onOpenVariables}
         title={toolbarTexts.variablesHint}
         className={`${iconButton} ${
-          variableCount > 0
+          variableCount > 0 && variablesEnabled
             ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20'
             : ''
         }`}
@@ -166,6 +171,15 @@ const QueryToolbar: React.FC<QueryToolbarProps> = ({
             {variableCount}
           </span>
         )}
+      </button>
+      <button
+        type="button"
+        onClick={onToggleVariables}
+        aria-pressed={variablesEnabled}
+        title={variablesEnabled ? toolbarTexts.variablesOn : toolbarTexts.variablesOff}
+        className={`${iconButton} ${variablesEnabled ? '' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20'}`}
+      >
+        <Power className="w-3.5 h-3.5" />
       </button>
 
       {showSaveInput ? (
