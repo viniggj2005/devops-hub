@@ -18,6 +18,7 @@ import type {
   DiagramNote,
   DiagramPoint,
   DiagramRelation,
+  DiagramRelationLabel,
 } from '../../../../interfaces/DiagramInterfaces';
 import {
   tableKeyOf,
@@ -137,7 +138,7 @@ const ModelDiagramView: React.FC<ModelDiagramViewProps> = ({
   );
 
   const handleRelationLabelChange = useCallback(
-    (relation: DiagramRelation, label: DiagramPoint | null) => {
+    (relation: DiagramRelation, label: DiagramRelationLabel | null) => {
       const table = tableByKey.get(tableKey(relation.sourceSchema, relation.sourceTable));
       if (!table) return;
       useLynxModelerStore

@@ -64,6 +64,8 @@ export const diagram = {
     placeholder: 'Clique duas vezes para escrever',
     hint: 'Arraste para mover · clique duas vezes para editar · Delete para excluir',
     resizeHint: 'Arraste para redimensionar',
+    rotateHint: 'Arraste para girar (Shift para travar a cada 15°)',
+    resetRotation: 'Resetar rotação',
     colors: {
       gray: 'Cinza',
       blue: 'Azul',
@@ -78,6 +80,8 @@ export const diagram = {
     hide: 'Ocultar nome da relação',
     remove: 'Remover nome',
     resetPosition: 'Voltar para o meio da linha',
+    rotateHint: 'Arraste para girar (Shift para travar a cada 15°)',
+    resetRotation: 'Resetar rotação',
     hint: 'Arraste para mover · botão direito para remover',
   },
   relationColor: {

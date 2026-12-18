@@ -1,12 +1,12 @@
 import toast from 'react-hot-toast';
-import DiagramNoteItem from './DiagramNoteItem';
 import DiagramTableNode from './DiagramTableNode';
+import { colorMenuItems } from '../functions/ColorMenu';
 import DiagramRelationLabel from './DiagramRelationLabel';
 import { useTranslation } from '../../../i18n/useTranslation';
-import { Themes, useTheme } from '../../../../hooks/use-theme';
 import { accentClasses } from '../../constants/AccentClasses';
-import { colorMenuItems } from '../functions/ColorMenu';
+import { Themes, useTheme } from '../../../../hooks/use-theme';
 import { moduleByConfigName } from '../../constants/AppModules';
+import DiagramNoteItem, { type NoteDragAction } from './DiagramNoteItem';
 import {
   noteColorOptions,
   buildDiagramPalette,
@@ -24,6 +24,7 @@ import type {
   DiagramLineStyle,
   SavedDiagramLayout,
   DiagramEdgeAnchors,
+  DiagramRelationLabel as DiagramRelationLabelOffset,
 } from '../../../../interfaces/DiagramInterfaces';
 import {
   Tag,
@@ -40,6 +41,7 @@ import {
   Palette,
   KeyRound,
   StickyNote,
+  RotateCcw,
   Download,
   Maximize,
   CirclePlus,
@@ -111,7 +113,7 @@ type DragState =
   | {
       mode: 'note';
       moved: boolean;
-      resize: boolean;
+      action: NoteDragAction;
       startX: number;
       startY: number;
       origin: DiagramNote;
@@ -119,8 +121,10 @@ type DragState =
     }
   | {
       mode: 'label';
-      origin: Point;
-      current: Point;
+      action: 'move' | 'rotate';
+      origin: DiagramRelationLabelOffset;
+      current: DiagramRelationLabelOffset;
+      center: Point;
       moved: boolean;
       startX: number;
       startY: number;
@@ -170,7 +174,10 @@ export interface DiagramCanvasProps {
   edgeMenuItems?: (relation: DiagramRelation) => ContextMenuItem[];
   notes?: DiagramNote[];
   onNotesChange?: (notes: DiagramNote[]) => void;
-  onRelationLabelChange?: (relation: DiagramRelation, label: Point | null) => void;
+  onRelationLabelChange?: (
+    relation: DiagramRelation,
+    label: DiagramRelationLabelOffset | null
+  ) => void;
   onRelationColorChange?: (relation: DiagramRelation, color: string | null) => void;
   paletteOverrides?: Partial<DiagramPalette>;
 }
@@ -270,7 +277,10 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
   );
   const [viewport, setViewport] = useState<Viewport>({ x: 0, y: 0, scale: 1 });
   const [noteDraft, setNoteDraft] = useState<DiagramNote | null>(null);
-  const [labelDraft, setLabelDraft] = useState<{ key: string; offset: Point } | null>(null);
+  const [labelDraft, setLabelDraft] = useState<{
+    key: string;
+    offset: DiagramRelationLabelOffset;
+  } | null>(null);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [edgeWaypoints, setEdgeWaypoints] = useState<Record<string, Point[]>>(
@@ -696,7 +706,7 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     if (text !== note.text) replaceNote({ ...note, text });
   };
 
-  const handleNoteDragStart = (event: React.MouseEvent, note: DiagramNote, resize: boolean) => {
+  const handleNoteDragStart = (event: React.MouseEvent, note: DiagramNote, action: NoteDragAction) => {
     if (event.button !== 0) return;
     event.stopPropagation();
     setSelectedNoteId(note.id);
@@ -704,7 +714,7 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     selectTable(null);
     startDragging({
       mode: 'note',
-      resize,
+      action,
       moved: false,
       origin: note,
       current: note,
@@ -723,6 +733,12 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       title: diagramTexts.notes.title,
       items: [
         { icon: Pencil, label: diagramTexts.notes.edit, onClick: () => setEditingNoteId(note.id) },
+        {
+          icon: RotateCcw,
+          label: diagramTexts.notes.resetRotation,
+          disabled: !(note.rotation),
+          onClick: () => replaceNote({ ...note, rotation: 0 }),
+        },
         {
           icon: Palette,
           label: diagramTexts.notes.color,
@@ -743,14 +759,22 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
     });
   };
 
-  const handleLabelMouseDown = (event: React.MouseEvent, edgeKey: string, offset: Point) => {
+  const handleLabelMouseDown = (
+    event: React.MouseEvent,
+    edgeKey: string,
+    offset: DiagramRelationLabelOffset,
+    center: Point,
+    action: 'move' | 'rotate' = 'move'
+  ) => {
     if (event.button !== 0) return;
     event.stopPropagation();
     setSelectedEdge(edgeKey);
     setSelectedNoteId(null);
     startDragging({
       mode: 'label',
+      action,
       edgeKey,
+      center,
       moved: false,
       origin: offset,
       current: offset,
@@ -771,7 +795,20 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
           icon: Undo2,
           label: diagramTexts.relationLabel.resetPosition,
           disabled: !relation.label?.x && !relation.label?.y,
-          onClick: () => onRelationLabelChange?.(relation, { x: 0, y: 0 }),
+          onClick: () =>
+            onRelationLabelChange?.(relation, {
+              x: 0,
+              y: 0,
+              rotation: relation.label?.rotation,
+            }),
+        },
+        {
+          icon: RotateCcw,
+          label: diagramTexts.relationLabel.resetRotation,
+          disabled: !(relation.label?.rotation),
+          onClick: () =>
+            relation.label &&
+            onRelationLabelChange?.(relation, { ...relation.label, rotation: 0 }),
         },
         { separator: true },
         {
@@ -944,29 +981,57 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
       if (drag.mode === 'note') {
         if (!drag.moved && !beyondThreshold) return;
         drag.moved = true;
-        const { scale } = viewportRef.current;
-        drag.current = drag.resize
-          ? {
-              ...drag.origin,
-              width: Math.round(Math.max(NOTE_MIN_WIDTH, drag.origin.width + deltaX / scale)),
-              height: Math.round(Math.max(NOTE_MIN_HEIGHT, drag.origin.height + deltaY / scale)),
-            }
-          : {
-              ...drag.origin,
-              x: Math.round(drag.origin.x + deltaX / scale),
-              y: Math.round(drag.origin.y + deltaY / scale),
-            };
+        if (drag.action === 'rotate') {
+          const pointer = toDiagramPoint(event.clientX, event.clientY);
+          const centerX = drag.origin.x + drag.origin.width / 2;
+          const centerY = drag.origin.y + drag.origin.height / 2;
+          const rawDegrees = (Math.atan2(pointer.y - centerY, pointer.x - centerX) * 180) / Math.PI + 90;
+          const normalized = ((rawDegrees % 360) + 360) % 360;
+          const snapped = event.shiftKey ? Math.round(normalized / 15) * 15 : Math.round(normalized);
+          drag.current = { ...drag.origin, rotation: snapped % 360 };
+        } else if (drag.action === 'resize') {
+          const { scale } = viewportRef.current;
+          const radians = ((drag.origin.rotation ?? 0) * Math.PI) / 180;
+          const cos = Math.cos(radians);
+          const sin = Math.sin(radians);
+          const dx = deltaX / scale;
+          const dy = deltaY / scale;
+          const localDeltaX = cos * dx + sin * dy;
+          const localDeltaY = -sin * dx + cos * dy;
+          drag.current = {
+            ...drag.origin,
+            width: Math.round(Math.max(NOTE_MIN_WIDTH, drag.origin.width + localDeltaX)),
+            height: Math.round(Math.max(NOTE_MIN_HEIGHT, drag.origin.height + localDeltaY)),
+          };
+        } else {
+          const { scale } = viewportRef.current;
+          drag.current = {
+            ...drag.origin,
+            x: Math.round(drag.origin.x + deltaX / scale),
+            y: Math.round(drag.origin.y + deltaY / scale),
+          };
+        }
         setNoteDraft(drag.current);
         return;
       }
       if (drag.mode === 'label') {
         if (!drag.moved && !beyondThreshold) return;
         drag.moved = true;
-        const { scale } = viewportRef.current;
-        drag.current = {
-          x: Math.round(drag.origin.x + deltaX / scale),
-          y: Math.round(drag.origin.y + deltaY / scale),
-        };
+        if (drag.action === 'rotate') {
+          const pointer = toDiagramPoint(event.clientX, event.clientY);
+          const rawDegrees =
+            (Math.atan2(pointer.y - drag.center.y, pointer.x - drag.center.x) * 180) / Math.PI + 90;
+          const normalized = ((rawDegrees % 360) + 360) % 360;
+          const snapped = event.shiftKey ? Math.round(normalized / 15) * 15 : Math.round(normalized);
+          drag.current = { ...drag.origin, rotation: snapped % 360 };
+        } else {
+          const { scale } = viewportRef.current;
+          drag.current = {
+            ...drag.origin,
+            x: Math.round(drag.origin.x + deltaX / scale),
+            y: Math.round(drag.origin.y + deltaY / scale),
+          };
+        }
         setLabelDraft({ key: drag.edgeKey, offset: drag.current });
         return;
       }
@@ -1032,9 +1097,11 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
         ? 'grabbing'
         : state.mode === 'waypoint'
           ? 'crosshair'
-          : state.mode === 'note' && state.resize
+          : state.mode === 'note' && state.action === 'resize'
             ? 'nwse-resize'
-            : 'move';
+            : (state.mode === 'note' || state.mode === 'label') && state.action === 'rotate'
+              ? 'grabbing'
+              : 'move';
     window.addEventListener('mousemove', handleMove);
     window.addEventListener('mouseup', handleUp);
   };
@@ -1503,23 +1570,31 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                 highlighted &&
                   (source.key === highlighted.focusKey || target.key === highlighted.focusKey)
               );
+              const center = { x: midpoint.x + offset.x, y: midpoint.y + offset.y };
               return (
                 <DiagramRelationLabel
                   key={`label:${key}`}
                   text={relation.name}
+                  scale={viewport.scale}
                   accent={palette.accent}
                   colors={{
                     fill: palette.labelFill,
                     text: palette.labelText,
                     border: relation.color || palette.labelBorder,
                   }}
+                  rotation={offset.rotation}
                   hint={diagramTexts.relationLabel.hint}
+                  rotateHint={diagramTexts.relationLabel.rotateHint}
+                  selected={selectedEdge === key}
                   active={selectedEdge === key || related}
                   dimmed={Boolean(highlighted && !related)}
-                  position={{ x: midpoint.x + offset.x, y: midpoint.y + offset.y }}
+                  position={center}
                   onDoubleClick={() => onEdgeDoubleClick?.(relation)}
                   onContextMenu={(event) => openLabelMenu(event, relation)}
-                  onMouseDown={(event) => handleLabelMouseDown(event, key, offset)}
+                  onMouseDown={(event) => handleLabelMouseDown(event, key, offset, center, 'move')}
+                  onRotateMouseDown={(event) =>
+                    handleLabelMouseDown(event, key, offset, center, 'rotate')
+                  }
                 />
               );
             })}
@@ -1534,6 +1609,7 @@ const DiagramCanvas: React.FC<DiagramCanvasProps> = ({
                 editing={editingNoteId === note.id}
                 selected={selectedNoteId === note.id}
                 resizeHint={diagramTexts.notes.resizeHint}
+                rotateHint={diagramTexts.notes.rotateHint}
                 placeholder={diagramTexts.notes.placeholder}
                 onCommit={commitNoteText}
                 onContextMenu={openNoteMenu}
