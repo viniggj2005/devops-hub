@@ -212,6 +212,15 @@ func (resolver *VariableResolver) ResolveGrpcRequest(grpcRequest vulpesDtos.Grpc
 	return grpcRequest
 }
 
+func (resolver *VariableResolver) ResolveSseRequest(sseRequest vulpesDtos.SseRequestDto) vulpesDtos.SseRequestDto {
+	sseRequest.Url = resolver.Resolve(sseRequest.Url)
+	sseRequest.Body = resolver.Resolve(sseRequest.Body)
+	sseRequest.LastEventId = resolver.Resolve(sseRequest.LastEventId)
+	sseRequest.Params = resolver.ResolveKeyValues(sseRequest.Params)
+	sseRequest.Headers = resolver.ResolveKeyValues(sseRequest.Headers)
+	return sseRequest
+}
+
 func (resolver *VariableResolver) ResolveWebSocketRequest(webSocketRequest vulpesDtos.WebSocketRequestDto) vulpesDtos.WebSocketRequestDto {
 	webSocketRequest.Url = resolver.Resolve(webSocketRequest.Url)
 	webSocketRequest.Params = resolver.ResolveKeyValues(webSocketRequest.Params)

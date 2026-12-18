@@ -138,6 +138,10 @@ export const VulpesServices = {
     return ClientApi.EndGrpcStream(token, sessionId);
   },
 
+  connectSse(token: string, sessionId: string, input: ExecutionInput) {
+    return ClientApi.ConnectSse(token, sessionId, input) as Promise<ConnectionResult | null>;
+  },
+
   connectWebSocket(token: string, sessionId: string, input: ExecutionInput) {
     return ClientApi.ConnectWebSocket(token, sessionId, input) as Promise<ConnectionResult | null>;
   },

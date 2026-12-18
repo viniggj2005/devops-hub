@@ -910,3 +910,50 @@ func TestMqttSessionLifecycle(test *testing.T) {
 		return event.Kind == vulpesDtos.RealtimeClosed
 	})
 }
+
+func TestSseSessionLifecycle(test *testing.T) {
+	environment := setupVulpesTest(test)
+
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Header.Get("Accept") != "text/event-stream" {
+			http.Error(writer, "missing accept header", http.StatusBadRequest)
+			return
+		}
+		if request.Header.Get("Last-Event-ID") != "41" || request.URL.Query().Get("channel") != "alerts" {
+			http.Error(writer, "missing sse params", http.StatusBadRequest)
+			return
+		}
+		writer.Header().Set("Content-Type", "text/event-stream")
+		writer.WriteHeader(http.StatusOK)
+		flusher, _ := writer.(http.Flusher)
+		_, _ = writer.Write([]byte(": keepalive\n\n"))
+		_, _ = writer.Write([]byte("event: ping\ndata: line1\ndata: line2\n\n"))
+		_, _ = writer.Write([]byte("data: {\"ok\":true}\n\n"))
+		if flusher != nil {
+			flusher.Flush()
+		}
+	}))
+	defer server.Close()
+
+	request := vulpesFunctions.NewRequest(vulpesDtos.ProtocolSse)
+	request.Sse.Url = server.URL + "/events"
+	request.Sse.LastEventId = "41"
+	request.Sse.Params = []vulpesDtos.KeyValueDto{{Key: "channel", Value: "alerts", Enabled: true}}
+
+	if _, err := environment.client.ConnectSse(context.Background(), environment.token, "sse-1", vulpesDtos.ExecutionInputDto{Request: request}); err != nil {
+		test.Fatalf("unexpected sse connect error: %v", err)
+	}
+
+	environment.collector.waitFor(test, "sse connected", func(event vulpesDtos.RealtimeEventDto) bool {
+		return event.Kind == vulpesDtos.RealtimeConnected
+	})
+	environment.collector.waitFor(test, "sse named event", func(event vulpesDtos.RealtimeEventDto) bool {
+		return event.Kind == vulpesDtos.RealtimeMessage && event.Event == "ping" && event.Data == "line1\nline2"
+	})
+	environment.collector.waitFor(test, "sse default message event", func(event vulpesDtos.RealtimeEventDto) bool {
+		return event.Kind == vulpesDtos.RealtimeMessage && event.Event == "message" && event.Data == `{"ok":true}`
+	})
+	environment.collector.waitFor(test, "sse stream ended", func(event vulpesDtos.RealtimeEventDto) bool {
+		return event.Kind == vulpesDtos.RealtimeClosed
+	})
+}

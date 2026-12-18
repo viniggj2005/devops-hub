@@ -428,6 +428,13 @@ export const vulpes: Dictionary['vulpes'] = {
       connecting: 'Conectando',
     },
   },
+  sse: {
+    body: 'Cuerpo',
+    bodyPlaceholder: '{"prompt": "..."}',
+    lastEventId: 'Last-Event-ID',
+    lastEventIdHint: 'Encabezado opcional enviado al conectar para reanudar el stream.',
+    emptyHint: 'Conéctate para seguir los eventos recibidos del stream SSE.',
+  },
   webSocket: {
     message: 'Mensaje',
     subprotocols: 'Subprotocolos',

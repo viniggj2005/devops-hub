@@ -1,9 +1,9 @@
 import { requireToken } from './ActionHelpers';
-import { currentDictionary } from '../../i18n/TranslateError';
 import { findItem } from '../functions/CollectionTree';
 import { getToken } from '../../../contexts/AuthContext';
 import { generateId } from '../functions/RequestDefaults';
 import { VulpesServices } from '../services/VulpesServices';
+import { currentDictionary } from '../../i18n/TranslateError';
 import { isRequestTab, useVulpesStore } from '../VulpesStore';
 import { CancelError, CancellablePromise } from '@wailsio/runtime';
 import { errorMessage } from '../../shared/functions/ErrorMessage';
@@ -170,11 +170,13 @@ export const requestActions = {
     listenToTab(tabId);
     try {
       const result =
-        tab.request.protocol === 'socketio'
-          ? await VulpesServices.connectSocketIo(requireToken(), tabId, executionInput(tab))
-          : tab.request.protocol === 'mqtt'
-            ? await VulpesServices.connectMqtt(requireToken(), tabId, executionInput(tab))
-            : await VulpesServices.connectWebSocket(requireToken(), tabId, executionInput(tab));
+        tab.request.protocol === 'sse'
+          ? await VulpesServices.connectSse(requireToken(), tabId, executionInput(tab))
+          : tab.request.protocol === 'socketio'
+            ? await VulpesServices.connectSocketIo(requireToken(), tabId, executionInput(tab))
+            : tab.request.protocol === 'mqtt'
+              ? await VulpesServices.connectMqtt(requireToken(), tabId, executionInput(tab))
+              : await VulpesServices.connectWebSocket(requireToken(), tabId, executionInput(tab));
       applyReceivedCookies(tab.collectionId, result?.collectionCookies);
     } catch (error) {
       failConnection(tabId, error);
