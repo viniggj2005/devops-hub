@@ -2,9 +2,10 @@ import type { Auth, AuthType, KeyValue, FormField, VulpesRequest, VulpesProtocol
 
 export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
-export const PROTOCOLS: VulpesProtocol[] = ['http', 'grpc', 'websocket', 'socketio', 'mqtt'];
+export const PROTOCOLS: VulpesProtocol[] = ['http', 'grpc', 'websocket', 'socketio', 'mqtt', 'sse'];
 
 export const protocolLabels: Record<VulpesProtocol, string> = {
+  sse: 'SSE',
   http: 'HTTP',
   grpc: 'gRPC',
   mqtt: 'MQTT',
@@ -24,6 +25,7 @@ const methodColors: Record<string, string> = {
 const protocolBadgeColors: Record<Exclude<VulpesProtocol, 'http'>, { label: string; className: string }> = {
   grpc: { label: 'gRPC', className: 'text-teal-600 dark:text-teal-400' },
   websocket: { label: 'WS', className: 'text-sky-600 dark:text-sky-400' },
+  sse: { label: 'SSE', className: 'text-emerald-600 dark:text-emerald-400' },
   mqtt: { label: 'MQTT', className: 'text-violet-600 dark:text-violet-400' },
   socketio: { label: 'SIO', className: 'text-fuchsia-600 dark:text-fuchsia-400' },
 };
@@ -92,6 +94,12 @@ export const createRequest = (protocol: VulpesProtocol): VulpesRequest => {
           skipTlsVerify: false,
           descriptorSource: 'reflection',
         },
+      };
+    case 'sse':
+      return {
+        auth,
+        protocol,
+        sse: { url: '', method: 'GET', body: '', params: [], headers: [], lastEventId: '', skipTlsVerify: false },
       };
     case 'websocket':
       return {
@@ -170,6 +178,6 @@ export const createRequest = (protocol: VulpesProtocol): VulpesRequest => {
 export const cloneRequest = (request: VulpesRequest): VulpesRequest => structuredClone(request);
 
 export const requestUrl = (request?: VulpesRequest | null) =>
-  request?.http?.url ?? request?.grpc?.url ?? request?.webSocket?.url ?? request?.socketIo?.url ?? request?.mqtt?.url ?? '';
+  request?.http?.url ?? request?.grpc?.url ?? request?.webSocket?.url ?? request?.socketIo?.url ?? request?.mqtt?.url ?? request?.sse?.url ?? '';
 
 export const generateId = () => crypto.randomUUID();

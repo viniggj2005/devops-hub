@@ -21,7 +21,7 @@ export type MqttQos = 0 | 1 | 2;
 
 export type WebSocketMessageKind = 'text' | 'json' | 'binary';
 
-export type VulpesProtocol = 'http' | 'grpc' | 'websocket' | 'socketio' | 'mqtt';
+export type VulpesProtocol = 'http' | 'grpc' | 'websocket' | 'socketio' | 'mqtt' | 'sse';
 
 export type RealtimeDirection = 'incoming' | 'outgoing' | 'system';
 
@@ -178,9 +178,20 @@ export interface MqttRequest {
   subscriptions: MqttSubscription[];
 }
 
+export interface SseRequest {
+  url: string;
+  body: string;
+  method: string;
+  params: KeyValue[];
+  headers: KeyValue[];
+  lastEventId: string;
+  skipTlsVerify: boolean;
+}
+
 export interface VulpesRequest {
   auth: Auth;
   protocol: VulpesProtocol;
+  sse?: SseRequest | null;
   http?: HttpRequest | null;
   grpc?: GrpcRequest | null;
   mqtt?: MqttRequest | null;

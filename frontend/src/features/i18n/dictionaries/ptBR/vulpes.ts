@@ -426,6 +426,13 @@ export const vulpes = {
       connecting: 'Conectando',
     },
   },
+  sse: {
+    body: 'Body',
+    bodyPlaceholder: '{"prompt": "..."}',
+    lastEventId: 'Last-Event-ID',
+    lastEventIdHint: 'Header opcional enviado ao conectar para retomar o stream.',
+    emptyHint: 'Conecte-se para acompanhar os eventos recebidos do stream SSE.',
+  },
   webSocket: {
     message: 'Mensagem',
     subprotocols: 'Subprotocolos',

@@ -21,6 +21,7 @@ const (
 )
 
 var supportedProtocols = map[string]bool{
+	vulpesDtos.ProtocolSse:       true,
 	vulpesDtos.ProtocolHttp:      true,
 	vulpesDtos.ProtocolGrpc:      true,
 	vulpesDtos.ProtocolMqtt:      true,
@@ -72,11 +73,14 @@ func NormalizeRequest(request *vulpesDtos.RequestDto) {
 	}
 	NormalizeAuth(&request.Auth, vulpesDtos.AuthInherit)
 
+	sseRequest := request.Sse
 	httpRequest, grpcRequest, mqttRequest := request.Http, request.Grpc, request.Mqtt
 	socketIoRequest, webSocketRequest := request.SocketIo, request.WebSocket
-	request.Http, request.Grpc, request.Mqtt, request.SocketIo, request.WebSocket = nil, nil, nil, nil, nil
+	request.Sse, request.Http, request.Grpc, request.Mqtt, request.SocketIo, request.WebSocket = nil, nil, nil, nil, nil, nil
 
 	switch request.Protocol {
+	case vulpesDtos.ProtocolSse:
+		request.Sse = normalizeSseRequest(sseRequest)
 	case vulpesDtos.ProtocolHttp:
 		request.Http = normalizeHttpRequest(httpRequest)
 	case vulpesDtos.ProtocolGrpc:
@@ -163,6 +167,20 @@ func normalizeGrpcRequest(grpcRequest *vulpesDtos.GrpcRequestDto) *vulpesDtos.Gr
 	grpcRequest.ProtoFiles = nonNilStrings(grpcRequest.ProtoFiles)
 	grpcRequest.ImportPaths = nonNilStrings(grpcRequest.ImportPaths)
 	return grpcRequest
+}
+
+func normalizeSseRequest(sseRequest *vulpesDtos.SseRequestDto) *vulpesDtos.SseRequestDto {
+	if sseRequest == nil {
+		sseRequest = &vulpesDtos.SseRequestDto{}
+	}
+	method := strings.ToUpper(strings.TrimSpace(sseRequest.Method))
+	if method != "POST" {
+		method = "GET"
+	}
+	sseRequest.Method = method
+	sseRequest.Params = nonNilKeyValues(sseRequest.Params)
+	sseRequest.Headers = nonNilKeyValues(sseRequest.Headers)
+	return sseRequest
 }
 
 func normalizeWebSocketRequest(webSocketRequest *vulpesDtos.WebSocketRequestDto) *vulpesDtos.WebSocketRequestDto {

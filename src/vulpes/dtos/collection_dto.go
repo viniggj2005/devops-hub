@@ -1,6 +1,7 @@
 package vulpesDtos
 
 const (
+	ProtocolSse       = "sse"
 	ProtocolHttp      = "http"
 	ProtocolGrpc      = "grpc"
 	ProtocolMqtt      = "mqtt"
@@ -191,7 +192,18 @@ type MqttRequestDto struct {
 	Subscriptions []MqttSubscriptionDto `json:"subscriptions"`
 }
 
+type SseRequestDto struct {
+	Url           string        `json:"url"`
+	Body          string        `json:"body"`
+	Method        string        `json:"method"`
+	Params        []KeyValueDto `json:"params"`
+	Headers       []KeyValueDto `json:"headers"`
+	LastEventId   string        `json:"lastEventId"`
+	SkipTlsVerify bool          `json:"skipTlsVerify"`
+}
+
 type RequestDto struct {
+	Sse       *SseRequestDto       `json:"sse,omitempty"`
 	Auth      AuthDto              `json:"auth"`
 	Http      *HttpRequestDto      `json:"http,omitempty"`
 	Grpc      *GrpcRequestDto      `json:"grpc,omitempty"`
