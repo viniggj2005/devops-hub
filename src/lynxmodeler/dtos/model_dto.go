@@ -23,8 +23,9 @@ const (
 )
 
 type PointDto struct {
-	X float64 `json:"x"`
-	Y float64 `json:"y"`
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
+	Rotation float64 `json:"rotation,omitempty"`
 }
 
 type EdgeAnchorDto struct {
@@ -206,8 +207,9 @@ type NoteDto struct {
 	ID     string  `json:"id"`
 	Text   string  `json:"text"`
 	Color  string  `json:"color"`
-	Width  float64 `json:"width"`
-	Height float64 `json:"height"`
+	Width    float64 `json:"width"`
+	Height   float64 `json:"height"`
+	Rotation float64 `json:"rotation,omitempty"`
 }
 
 type PreservedObjectDto struct {

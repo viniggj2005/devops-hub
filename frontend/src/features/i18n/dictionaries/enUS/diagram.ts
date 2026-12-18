@@ -64,6 +64,8 @@ export const diagram = {
     placeholder: 'Double click to write',
     hint: 'Drag to move · double click to edit · Delete to remove',
     resizeHint: 'Drag to resize',
+    rotateHint: 'Drag to rotate (Shift to snap 15°)',
+    resetRotation: 'Reset rotation',
     colors: {
       gray: 'Gray',
       blue: 'Blue',
@@ -78,6 +80,8 @@ export const diagram = {
     hide: 'Hide relationship name',
     remove: 'Remove name',
     resetPosition: 'Back to the middle of the line',
+    rotateHint: 'Drag to rotate (Shift to snap 15°)',
+    resetRotation: 'Reset rotation',
     hint: 'Drag to move · right click to remove',
   },
   relationColor: {

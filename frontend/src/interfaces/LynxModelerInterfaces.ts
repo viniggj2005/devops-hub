@@ -4,6 +4,7 @@ import type {
   DiagramPoint,
   DiagramLineStyle,
   DiagramEdgeAnchors,
+  DiagramRelationLabel,
 } from './DiagramInterfaces';
 
 export type LynxView = 'home' | 'workspace';
@@ -111,7 +112,7 @@ export interface ModelForeignKey extends ConstraintDeferral {
   name: string;
   color?: string;
   match?: string;
-  label?: DiagramPoint | null;
+  label?: DiagramRelationLabel | null;
   columns: string[];
   comment?: string;
   onDelete?: string;

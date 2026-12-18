@@ -15,10 +15,14 @@ export interface DiagramTable {
   columns: DiagramColumn[];
 }
 
+export interface DiagramRelationLabel extends DiagramPoint {
+  rotation?: number;
+}
+
 export interface DiagramRelation {
   name: string;
   color?: string | null;
-  label?: DiagramPoint | null;
+  label?: DiagramRelationLabel | null;
   sourceTable: string;
   targetTable: string;
   sourceSchema: string;
@@ -38,6 +42,7 @@ export interface DiagramNote {
   text: string;
   width: number;
   height: number;
+  rotation?: number;
   color: DiagramNoteColor;
 }
 
